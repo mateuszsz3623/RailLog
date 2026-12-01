@@ -9,6 +9,13 @@
 - Reguły pracy agentów (z Nordtherm, dostosowane do Androida) scalone do `main`.
 - Środowisko: JAVA_HOME wskazuje `C:\Program Files\Microsoft\jdk-17.0.21.21-hotspot` (jedyny JDK na dysku) — OK od 28.10. Lokalnie działa też assembleRelease (keystore lokalny dostępny).
 
+## Środowisko Ubuntu (PC, od 2026-12-01)
+
+- JDK 17 z apt: `sudo apt install -y openjdk-17-jdk` → `/usr/lib/jvm/java-17-openjdk-amd64`.
+- Android SDK bez Android Studio, w `~/Android/Sdk`: cmdline-tools (pobrane z `dl.google.com/android/repository/`) rozpakowane do `cmdline-tools/latest`, potem `sdkmanager --licenses` i pakiety `platforms;android-35`, `platforms;android-36`, `build-tools;36.0.0`, `platform-tools`.
+- `local.properties` (lokalny, w `.gitignore`): `sdk.dir=/home/mateusz/Android/Sdk`.
+- **Laptop**: te same kroki. Klucze podpisu release (`RAILLOG_STORE_PASSWORD` itd.) trzeba osobno wpisać w `~/.gradle/gradle.properties`, bez tego release buduje się niepodpisany.
+
 ## Incydent bazy v4 (28.10)
 
 - Wydanie 2.1.0 crashowało na telefonie właściciela: baza na telefonie miała schemat v4 po lokalnym, niezcommitowanym buildzie z 26.10 (eksperymenty Antigravity). Naprawione w 2.1.1 migracją downgradu MIGRATION_4_3 (dane zachowane). Wersja bazy w kodzie zostaje 3; kolejna zmiana schematu = wersja 5.
