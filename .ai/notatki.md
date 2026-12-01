@@ -18,6 +18,8 @@
 
 - **Reguły pracy agentów**: jak w Nordtherm, ale sprawdzenie to `./gradlew assembleDebug` + `./gradlew testDebugUnitTest`; kontrola przed publikacją = pełny build + instalacja APK na telefonie właściciela; bez emulatora i telefonu na co dzień.
 - **Tryb Kodera**: automatyczny — Architekt sam woła Kodera w tle, modelem **GLM-5.3-Flash** (`zai-coding-plan/glm-5.3-flash`, wliczony w plan Z.AI).
+- **Plan 3.0 „KABINA PRO" (od 2026-12-01)** prowadzony w Claude Code: Opus = architekt (zleca, sprawdza, commituje, wypycha `feature/kabina-pro`), **Sonnet = Koder** (podagent). Strategia i roadmapa: `.ai/strategia.md`.
+- **Cel publikacji: Google Play (PL)**. Konto dewelopera, formularze i wysyłkę robi właściciel. Tytuł w sklepie „RailLog: dziennik maszynisty" (kolizja nazwy z francuską aplikacją iOS).
 - **Scalenie do `main` = publikacja nowego APK** w GitHub Releases. Wersjonowany tag `v*` tylko za wyraźną zgodą właściciela.
 - Architekt nie widzi obrazów wprost — zrzuty przegłada narzędziami wizyjnymi MCP (zai-mcp-server), gdy trzeba.
 - Właściciel jest początkujący: tłumaczyć prosto, po polsku.
