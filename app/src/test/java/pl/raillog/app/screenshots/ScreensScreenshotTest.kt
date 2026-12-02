@@ -59,7 +59,6 @@ import pl.raillog.app.presentation.settings.SettingsViewModel
 import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
-import java.time.YearMonth
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
@@ -82,8 +81,6 @@ class ScreensScreenshotTest {
     private lateinit var settingsViewModel: SettingsViewModel
     private var screenshotDutyId: Long = 0L
     private lateinit var latestDutyRoute: String
-    private var currentMonthDutyCount: Int = 0
-    private var totalDutyCount: Int = 0
 
     private var request by mutableStateOf(CaptureRequest(ScreenshotScreen.START, dark = false))
 
@@ -94,8 +91,6 @@ class ScreensScreenshotTest {
             .allowMainThreadQueries()
             .build()
         val demoDuties = DemoData.duties()
-        currentMonthDutyCount = demoDuties.count { YearMonth.from(it.date) == YearMonth.now() }
-        totalDutyCount = demoDuties.size
         val savedDuties = runBlocking {
             database.dutyDao().insertAll(demoDuties)
             database.dutyDao().getAllDutiesSnapshot()
@@ -421,7 +416,7 @@ class ScreensScreenshotTest {
         ScreenshotScreen.START -> "SŁUŻBY W MIESIĄCU"
         ScreenshotScreen.HISTORY, ScreenshotScreen.DETAIL, ScreenshotScreen.CALENDAR -> latestDutyRoute
         ScreenshotScreen.FORM -> "Nowa Służba"
-        ScreenshotScreen.STATISTICS -> currentMonthDutyCount.toString()
+        ScreenshotScreen.STATISTICS -> "ZESTAWIENIE OKRESU"
         ScreenshotScreen.SETTINGS -> "MOTYW APLIKACJI"
     }
 
