@@ -1,0 +1,221 @@
+package pl.raillog.app.screenshots
+
+import android.app.Application
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.lifecycle.ViewModelProvider
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlinx.coroutines.runBlocking
+import pl.raillog.app.core.database.RailLogDatabase
+import pl.raillog.app.core.designsystem.AppThemeMode
+import pl.raillog.app.core.designsystem.RailLogTheme
+import pl.raillog.app.core.util.AutoBackupStore
+import pl.raillog.app.data.repository.DutyRepositoryImpl
+import pl.raillog.app.data.repository.PlanRepositoryImpl
+import pl.raillog.app.domain.model.toDomain
+import pl.raillog.app.presentation.calendar.CalendarScreen
+import pl.raillog.app.presentation.calendar.CalendarViewModel
+import pl.raillog.app.presentation.dashboard.DashboardScreen
+import pl.raillog.app.presentation.dashboard.DashboardViewModel
+import pl.raillog.app.presentation.detail.DutyDetailScreen
+import pl.raillog.app.presentation.detail.DutyDetailViewModel
+import pl.raillog.app.presentation.dutyform.DutyFormScreen
+import pl.raillog.app.presentation.dutyform.DutyFormViewModel
+import pl.raillog.app.presentation.history.HistoryScreen
+import pl.raillog.app.presentation.history.HistoryViewModel
+import pl.raillog.app.presentation.settings.SettingsScreen
+import pl.raillog.app.presentation.settings.SettingsViewModel
+import pl.raillog.app.presentation.statistics.StatisticsScreen
+import pl.raillog.app.presentation.statistics.StatisticsViewModel
+import java.io.File
+import java.time.YearMonth
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreensScreenshotTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var database: RailLogDatabase
+    private lateinit var dutyRepository: DutyRepositoryImpl
+    private lateinit var planRepository: PlanRepositoryImpl
+    private lateinit var dashboardViewModel: DashboardViewModel
+    private lateinit var historyViewModel: HistoryViewModel
+    private lateinit var detailViewModel: DutyDetailViewModel
+    private lateinit var formViewModel: DutyFormViewModel
+    private lateinit var statisticsViewModel: StatisticsViewModel
+    private lateinit var calendarViewModel: CalendarViewModel
+    private lateinit var settingsViewModel: SettingsViewModel
+    private var screenshotDutyId: Long = 0L
+    private lateinit var latestDutyRoute: String
+    private var currentMonthDutyCount: Int = 0
+    private var totalDutyCount: Int = 0
+
+    private var request by mutableStateOf(CaptureRequest(ScreenshotScreen.START, dark = false))
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, RailLogDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val demoDuties = DemoData.duties()
+        currentMonthDutyCount = demoDuties.count { YearMonth.from(it.date) == YearMonth.now() }
+        totalDutyCount = demoDuties.size
+        val savedDuties = runBlocking {
+            database.dutyDao().insertAll(demoDuties)
+            database.dutyDao().getAllDutiesSnapshot()
+        }
+        val latestDuty = savedDuties.last()
+        latestDutyRoute = latestDuty.toDomain().displayRoute
+
+        dutyRepository = DutyRepositoryImpl(
+            database.dutyDao(),
+            AutoBackupStore(File(context.cacheDir, "roborazzi-demo-backups"))
+        )
+        planRepository = PlanRepositoryImpl(database.plannedDutyDao())
+        screenshotDutyId = savedDuties.last().id
+
+        val owner = composeRule.activity
+        dashboardViewModel = ViewModelProvider(owner, DashboardViewModel.Factory(dutyRepository, planRepository))
+            .get(DashboardViewModel::class.java)
+        historyViewModel = ViewModelProvider(owner, HistoryViewModel.Factory(dutyRepository))
+            .get(HistoryViewModel::class.java)
+        detailViewModel = ViewModelProvider(owner, DutyDetailViewModel.Factory(dutyRepository, screenshotDutyId))
+            .get(DutyDetailViewModel::class.java)
+        formViewModel = ViewModelProvider(
+            owner,
+            DutyFormViewModel.factory(dutyRepository, planRepository)
+        ).get(DutyFormViewModel::class.java)
+        statisticsViewModel = ViewModelProvider(owner, StatisticsViewModel.Factory(dutyRepository, planRepository))
+            .get(StatisticsViewModel::class.java)
+        calendarViewModel = ViewModelProvider(owner, CalendarViewModel.Factory(dutyRepository, planRepository))
+            .get(CalendarViewModel::class.java)
+        settingsViewModel = ViewModelProvider(owner, SettingsViewModel.Factory(dutyRepository, planRepository))
+            .get(SettingsViewModel::class.java)
+
+        composeRule.setContent {
+            val capture = request
+            RailLogTheme(darkTheme = capture.dark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    when (capture.screen) {
+                        ScreenshotScreen.START -> DashboardScreen(
+                            viewModel = dashboardViewModel,
+                            onNavigateToNewDuty = {},
+                            onNavigateToDutyDetail = {},
+                            onSaveFromPlan = {}
+                        )
+                        ScreenshotScreen.HISTORY -> HistoryScreen(
+                            viewModel = historyViewModel,
+                            onNavigateToDutyDetail = {},
+                            onNavigateToCalendar = {}
+                        )
+                        ScreenshotScreen.DETAIL -> DutyDetailScreen(
+                            viewModel = detailViewModel,
+                            onNavigateBack = {},
+                            onNavigateToEdit = {}
+                        )
+                        ScreenshotScreen.FORM -> DutyFormScreen(
+                            viewModel = formViewModel,
+                            onNavigateBack = {},
+                            onSaveSuccess = {}
+                        )
+                        ScreenshotScreen.STATISTICS -> StatisticsScreen(viewModel = statisticsViewModel)
+                        ScreenshotScreen.CALENDAR -> CalendarScreen(
+                            viewModel = calendarViewModel,
+                            onNavigateBack = {},
+                            onNavigateToDutyDetail = {},
+                            onSaveFromPlan = {}
+                        )
+                        ScreenshotScreen.SETTINGS -> SettingsScreen(
+                            viewModel = settingsViewModel,
+                            themeMode = if (capture.dark) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                            onThemeModeChanged = {}
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun recordsEveryScreenInLightAndDarkThemes() {
+        for (screen in ScreenshotScreen.entries) {
+            for (dark in listOf(false, true)) {
+                composeRule.runOnUiThread { request = CaptureRequest(screen, dark) }
+                composeRule.waitForIdle()
+                val expectedData = readyText(screen)
+                try {
+                    composeRule.waitUntil(10_000) {
+                        composeRule.onAllNodesWithText(expectedData, substring = true)
+                            .fetchSemanticsNodes().isNotEmpty()
+                    }
+                } catch (error: Throwable) {
+                    throw AssertionError("${screen.fileName}_${if (dark) "dark" else "light"} did not render '$expectedData'", error)
+                }
+                composeRule.waitForIdle()
+                screenshotFile(screen, dark).apply {
+                    parentFile?.mkdirs()
+                    composeRule.onRoot().captureRoboImage(absolutePath)
+                }
+            }
+        }
+    }
+
+    private fun readyText(screen: ScreenshotScreen): String = when (screen) {
+        ScreenshotScreen.START -> "W TYM MIESIĄCU • ogółem $totalDutyCount"
+        ScreenshotScreen.HISTORY, ScreenshotScreen.DETAIL, ScreenshotScreen.CALENDAR -> latestDutyRoute
+        ScreenshotScreen.FORM -> "Nowa Służba"
+        ScreenshotScreen.STATISTICS -> currentMonthDutyCount.toString()
+        ScreenshotScreen.SETTINGS -> "MOTYW APLIKACJI"
+    }
+
+    private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean): File {
+        val workingDirectory = File(System.getProperty("user.dir"))
+        val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
+        val theme = if (dark) "dark" else "light"
+        return File(appDirectory, "build/outputs/roborazzi/${screen.fileName}_$theme.png")
+    }
+
+    private data class CaptureRequest(val screen: ScreenshotScreen, val dark: Boolean)
+
+    private enum class ScreenshotScreen(val fileName: String) {
+        START("start"),
+        HISTORY("history"),
+        DETAIL("detail"),
+        FORM("form"),
+        STATISTICS("statistics"),
+        CALENDAR("calendar"),
+        SETTINGS("settings")
+    }
+}
