@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -42,6 +43,7 @@ import pl.raillog.app.core.database.entity.PlannedDutyEntity
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.util.AutoBackupStore
+import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.data.repository.DutyRepositoryImpl
 import pl.raillog.app.data.repository.PlanRepositoryImpl
 import pl.raillog.app.domain.model.toDomain
@@ -58,6 +60,7 @@ import pl.raillog.app.presentation.history.HistoryScreen
 import pl.raillog.app.presentation.history.HistoryViewModel
 import pl.raillog.app.presentation.settings.SettingsScreen
 import pl.raillog.app.presentation.settings.SettingsViewModel
+import pl.raillog.app.presentation.onboarding.OnboardingScreen
 import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
@@ -172,6 +175,7 @@ class ScreensScreenshotTest {
                             themeMode = if (capture.dark) AppThemeMode.DARK else AppThemeMode.LIGHT,
                             onThemeModeChanged = {}
                         )
+                        ScreenshotScreen.ONBOARDING -> OnboardingScreen(onSkip = {}, onImportPlan = {}, onCreateDuty = {})
                     }
                 }
             }
@@ -203,6 +207,38 @@ class ScreensScreenshotTest {
                     parentFile?.mkdirs()
                     composeRule.onRoot().captureRoboImage(absolutePath)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun recordsOnboardingPagesInBothThemes() {
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.ONBOARDING, dark) }
+            if (dark) {
+                composeRule.onNodeWithTag("onboarding-pager").performTouchInput { swipeRight(); swipeRight() }
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Twój dziennik służb").fetchSemanticsNodes().isNotEmpty()
+            }
+            for (page in 0..2) {
+                val expected = when (page) {
+                    0 -> "Twój dziennik służb"
+                    1 -> "Twoje dane, Twoja decyzja"
+                    else -> "Zacznij"
+                }
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.waitForIdle()
+                val theme = if (dark) "dark" else "light"
+                val file = File(
+                    File(System.getProperty("user.dir")).let { if (it.name == "app") it else File(it, "app") },
+                    "build/outputs/roborazzi/onboarding_${page + 1}_$theme.png"
+                )
+                file.parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(file.absolutePath)
+                if (page < 2) composeRule.onNodeWithTag("onboarding-pager").performTouchInput { swipeLeft() }
             }
         }
     }
@@ -349,8 +385,9 @@ class ScreensScreenshotTest {
 
     @Test
     fun tappingEmptyCalendarDayOpensFormWithThatDate() = runBlocking {
+        AppPreferences(ApplicationProvider.getApplicationContext()).onboardingDone = true
         composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.CALENDAR, dark = false, navHost = true) }
-        composeRule.onNodeWithText("Służby").performClick()
+        composeRule.onNodeWithText("Służby", useUnmergedTree = true).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Dziennik & Karta Szlaku").fetchSemanticsNodes().isNotEmpty()
         }
@@ -375,6 +412,67 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun onboardingCreateActionLeavesDashboardUnderFormAndPersistsCompletion() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        val preferences = AppPreferences(ApplicationProvider.getApplicationContext()).apply { onboardingDone = false }
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój dziennik służb").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dalej").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twoje dane, Twoja decyzja").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dalej").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Zapisz pierwszą służbę").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Zapisz pierwszą służbę").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Nowa Służba", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(preferences.onboardingDone)
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Brak zarejestrowanych służb").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun existingDutiesSkipOnboardingAndPersistCompletion() {
+        val preferences = AppPreferences(ApplicationProvider.getApplicationContext()).apply { onboardingDone = false }
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("SŁUŻBY W MIESIĄCU", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(preferences.onboardingDone)
+        assertTrue(composeRule.onAllNodesWithText("Twój dziennik służb").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun onboardingImportActionOpensPlanSectionInSettings() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        val preferences = AppPreferences(ApplicationProvider.getApplicationContext()).apply { onboardingDone = false }
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój dziennik służb").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dalej").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twoje dane, Twoja decyzja").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dalej").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Wczytaj plan .ics").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Wczytaj plan .ics").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("IMPORTUJ PLAN (.ics)").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(preferences.onboardingDone)
+    }
+
+    @Test
     fun settingsShowsOpenSourceLicenseDetails() {
         composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.SETTINGS, dark = false) }
         composeRule.waitUntil(10_000) {
@@ -394,6 +492,7 @@ class ScreensScreenshotTest {
     @Test
     fun emptyStartNavigatesToSettingsFromImportAction() = runBlocking {
         database.dutyDao().deleteAllDuties()
+        AppPreferences(ApplicationProvider.getApplicationContext()).onboardingDone = true
         composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Wczytaj plan .ics", substring = true)
@@ -487,6 +586,7 @@ class ScreensScreenshotTest {
         ScreenshotScreen.FORM -> "Nowa Służba"
         ScreenshotScreen.STATISTICS -> "ZESTAWIENIE OKRESU"
         ScreenshotScreen.SETTINGS -> "WYGLĄD"
+        ScreenshotScreen.ONBOARDING -> "Twój dziennik służb"
     }
 
     private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean, empty: Boolean = false): File {
@@ -511,6 +611,7 @@ class ScreensScreenshotTest {
         FORM("form"),
         STATISTICS("statistics"),
         CALENDAR("calendar"),
-        SETTINGS("settings")
+        SETTINGS("settings"),
+        ONBOARDING("onboarding")
     }
 }

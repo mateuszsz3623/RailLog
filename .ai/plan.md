@@ -137,7 +137,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/calendar/*`, `presentation/settings/*`, nowy `core/util/AppLinks.kt`.
   Gotowe: zrzuty obu ekranów. Sprawdź: S+Z.
 
-- [ ] **2.6 Onboarding** [Sonnet]
+- [x] **2.6 Onboarding** [Sonnet]
   Ekran `presentation/onboarding/OnboardingScreen.kt`: `HorizontalPager` z 3 stronami (ilustracja Canvas, tytuł, opis): „Twój dziennik służb" (trasy, pociągi, pojazdy w 20 s), „Twoje dane, Twoja decyzja" (wszystko zostaje na telefonie, chmurę włączasz sam, bez reklam i śledzenia), „Zacznij" (przyciski „Wczytaj plan .ics" i „Zapisz pierwszą służbę"). Wskaźnik stron i „Pomiń". Flaga `onboardingDone` w nowym `core/util/AppPreferences.kt` (SharedPreferences). Onboarding pokazuje się tylko, gdy flaga = false **i** baza nie ma służb. Przy aktualizacji z 2.3.0 z danymi flaga ustawia się od razu.
   Pliki: `presentation/onboarding/*`, `core/util/AppPreferences.kt`, `RailLogNavHost.kt`/`MainActivity.kt`, test logiki „czy pokazać".
   Gotowe: test zielony, zrzuty 3 stron. Sprawdź: S+Z.

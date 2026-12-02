@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -42,7 +44,10 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -51,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -64,11 +70,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogMotion
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.repository.PlanRepository
+import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.core.util.shouldShowOnboarding
+import pl.raillog.app.presentation.onboarding.OnboardingScreen
 import pl.raillog.app.presentation.calendar.CalendarScreen
 import pl.raillog.app.presentation.calendar.CalendarViewModel
 import pl.raillog.app.presentation.dashboard.DashboardScreen
@@ -100,9 +110,53 @@ fun RailLogNavHost(
     repository: DutyRepository,
     planRepository: PlanRepository,
     themeMode: AppThemeMode,
+    appPreferences: AppPreferences? = null,
     onThemeModeChanged: (AppThemeMode) -> Unit
 ) {
+    val context = LocalContext.current
+    val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
+    var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
+    var pendingDestination by remember { mutableStateOf<String?>(null) }
+    var focusPlanInSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(repository, preferences) {
+        if (preferences.onboardingDone) {
+            onboardingVisible = false
+        } else {
+            val hasDuties = repository.getAllDuties().first().isNotEmpty()
+            if (hasDuties) preferences.onboardingDone = true
+            onboardingVisible = shouldShowOnboarding(preferences.onboardingDone, hasDuties)
+        }
+    }
+    if (onboardingVisible == null) return
+    if (onboardingVisible == true) {
+        OnboardingScreen(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            onSkip = {
+                preferences.onboardingDone = true
+                onboardingVisible = false
+            },
+            onImportPlan = {
+                preferences.onboardingDone = true
+                focusPlanInSettings = true
+                pendingDestination = Screen.Settings.route
+                onboardingVisible = false
+            },
+            onCreateDuty = {
+                preferences.onboardingDone = true
+                pendingDestination = Screen.DutyForm.createRoute(0L)
+                onboardingVisible = false
+            }
+        )
+        return
+    }
+
     val navController = rememberNavController()
+    LaunchedEffect(pendingDestination) {
+        pendingDestination?.let { destination ->
+            navController.navigate(destination) { launchSingleTop = true }
+            pendingDestination = null
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     suspend fun showUndoSnackbar(duty: Duty) {
@@ -285,7 +339,9 @@ fun RailLogNavHost(
                 SettingsScreen(
                     viewModel = vm,
                     themeMode = themeMode,
-                    onThemeModeChanged = onThemeModeChanged
+                    onThemeModeChanged = onThemeModeChanged,
+                    focusPlanSection = focusPlanInSettings,
+                    onPlanSectionFocused = { focusPlanInSettings = false }
                 )
             }
 

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -93,7 +94,9 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     themeMode: AppThemeMode,
-    onThemeModeChanged: (AppThemeMode) -> Unit
+    onThemeModeChanged: (AppThemeMode) -> Unit,
+    focusPlanSection: Boolean = false,
+    onPlanSectionFocused: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isProcessing by viewModel.isProcessing.collectAsState()
@@ -106,6 +109,14 @@ fun SettingsScreen(
     var showClearPlanDialog by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val settingsListState = rememberLazyListState()
+
+    LaunchedEffect(focusPlanSection) {
+        if (focusPlanSection) {
+            settingsListState.animateScrollToItem(1)
+            onPlanSectionFocused()
+        }
+    }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
 
     // File Picker for restoring backup
@@ -219,6 +230,7 @@ fun SettingsScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            state = settingsListState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("settings-list")

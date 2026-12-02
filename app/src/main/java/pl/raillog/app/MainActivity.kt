@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.designsystem.ThemePreferences
+import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.presentation.navigation.RailLogNavHost
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
         val repository = (application as RailLogApplication).dutyRepository
         val planRepository = (application as RailLogApplication).planRepository
         val themePreferences = ThemePreferences(this)
+        val appPreferences = AppPreferences(this)
 
         setContent {
             val themeMode by themePreferences.themeMode.collectAsState()
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
                     repository = repository,
                     planRepository = planRepository,
                     themeMode = themeMode,
+                    appPreferences = appPreferences,
                     onThemeModeChanged = { newMode ->
                         themePreferences.setThemeMode(newMode)
                     }
