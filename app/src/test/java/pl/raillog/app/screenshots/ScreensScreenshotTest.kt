@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -60,6 +62,9 @@ import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
 import java.time.ZoneId
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -323,6 +328,70 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun calendarArrowsAndSwipeMoveTheSameMonth() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.CALENDAR, dark = false) }
+        val current = YearMonth.now()
+        val monthFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl"))
+        fun label(month: YearMonth) = month.format(monthFormatter).replaceFirstChar { it.uppercase() }
+
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(label(current), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Następny miesiąc").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(label(current.plusMonths(1)), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("calendar-month-pager").performTouchInput { swipeLeft() }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(label(current.plusMonths(2)), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun tappingEmptyCalendarDayOpensFormWithThatDate() = runBlocking {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.CALENDAR, dark = false, navHost = true) }
+        composeRule.onNodeWithText("Służby").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Dziennik & Karta Szlaku").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Widok Kalendarza").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Kalendarz Służb").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val month = YearMonth.now()
+        val savedDates = database.dutyDao().getAllDutiesSnapshot().map { it.date }.toSet()
+        val emptyDate = (1..month.lengthOfMonth()).map(month::atDay).first { it !in savedDates }
+        composeRule.onNodeWithText(emptyDate.dayOfMonth.toString()).performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("DODAJ SŁUŻBĘ W TYM DNIU").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("DODAJ SŁUŻBĘ W TYM DNIU").performClick()
+        val formattedDate = emptyDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl")))
+            .replaceFirstChar { it.uppercase() }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(formattedDate).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun settingsShowsOpenSourceLicenseDetails() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.SETTINGS, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("WYGLĄD").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(4)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Licencje open source").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Licencje open source").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("SIL Open Font License 1.1", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(composeRule.onAllNodesWithText("JetBrains Mono", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
     fun emptyStartNavigatesToSettingsFromImportAction() = runBlocking {
         database.dutyDao().deleteAllDuties()
         composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
@@ -332,7 +401,7 @@ class ScreensScreenshotTest {
         }
         composeRule.onNodeWithText("Wczytaj plan .ics").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("MOTYW APLIKACJI", substring = true)
+            composeRule.onAllNodesWithText("WYGLĄD", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -417,7 +486,7 @@ class ScreensScreenshotTest {
         ScreenshotScreen.HISTORY, ScreenshotScreen.DETAIL, ScreenshotScreen.CALENDAR -> latestDutyRoute
         ScreenshotScreen.FORM -> "Nowa Służba"
         ScreenshotScreen.STATISTICS -> "ZESTAWIENIE OKRESU"
-        ScreenshotScreen.SETTINGS -> "MOTYW APLIKACJI"
+        ScreenshotScreen.SETTINGS -> "WYGLĄD"
     }
 
     private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean, empty: Boolean = false): File {

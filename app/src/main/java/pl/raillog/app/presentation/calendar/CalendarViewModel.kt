@@ -42,6 +42,13 @@ class CalendarViewModel(
 
     fun selectDate(date: LocalDate) {
         _selectedDate.value = date
+        _yearMonth.value = YearMonth.from(date)
+    }
+
+    fun selectMonth(month: YearMonth) {
+        _yearMonth.value = month
+        val selectedDay = _selectedDate.value.dayOfMonth.coerceAtMost(month.lengthOfMonth())
+        _selectedDate.value = month.atDay(selectedDay)
     }
 
     class Factory(

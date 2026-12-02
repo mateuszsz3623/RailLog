@@ -132,7 +132,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/statistics/*`, ewentualnie `StatisticsData.kt` i repozytorium.
   Gotowe: zrzuty z danymi demo i puste. Sprawdź: S+Z.
 
-- [ ] **2.5 Kalendarz i Ustawienia** [Sonnet]
+- [x] **2.5 Kalendarz i Ustawienia** [Sonnet]
   Kalendarz: tap w dzień bez służby pokazuje akcję „Dodaj służbę w tym dniu" (formularz z `date`). Komórki dni z tłem o intensywności zależnej od godzin (4 poziomy primary). Przewijanie miesięcy palcem (`HorizontalPager`) obok strzałek. Ustawienia: sekcje jako karty z ikonami w kółkach tonalnych (Wygląd, Plan służb, Dane i kopie, Prywatność, O aplikacji). Nowe pozycje: „Polityka prywatności" (otwiera URL ze stałej `PRIVACY_POLICY_URL` w `core/util/AppLinks.kt`, na razie `https://github.com/mateuszsz3623/RailLog/blob/main/docs/polityka-prywatnosci.md`), „Oceń w Google Play" (`market://details?id=pl.raillog.app` z fallbackiem https), „Licencje open source" (dialog z treścią jak w `THIRD_PARTY.md`). W 5.1 te trzy pozycje przechodzą na ekran „O aplikacji".
   Pliki: `presentation/calendar/*`, `presentation/settings/*`, nowy `core/util/AppLinks.kt`.
   Gotowe: zrzuty obu ekranów. Sprawdź: S+Z.

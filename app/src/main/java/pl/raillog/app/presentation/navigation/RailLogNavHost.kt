@@ -300,6 +300,9 @@ fun RailLogNavHost(
                     },
                     onSaveFromPlan = { plannedId ->
                         navController.navigate("duty_form?dutyId=0&plannedId=$plannedId")
+                    },
+                    onNavigateToNewDuty = { date ->
+                        navController.navigate(Screen.DutyForm.createRoute(date = date.toString()))
                     }
                 )
             }

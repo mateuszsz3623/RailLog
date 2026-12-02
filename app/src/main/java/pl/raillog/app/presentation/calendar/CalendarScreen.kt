@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -31,14 +33,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import pl.raillog.app.core.designsystem.PantographAmber
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.RailLogSecondaryButton
@@ -47,8 +57,12 @@ import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.domain.model.Duty
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private const val MONTH_PAGER_BASE_PAGE = 1200
+private const val MONTH_PAGER_PAGE_COUNT = 2401
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,13 +70,25 @@ fun CalendarScreen(
     viewModel: CalendarViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToDutyDetail: (Long) -> Unit,
-    onSaveFromPlan: (Long) -> Unit
+    onSaveFromPlan: (Long) -> Unit,
+    onNavigateToNewDuty: (LocalDate) -> Unit = {}
 ) {
     val allDuties by viewModel.duties.collectAsState()
     val planned by viewModel.planned.collectAsState()
     val currentYearMonth by viewModel.yearMonth.collectAsState()
     val selectedDate by viewModel.selectedDate.collectAsState()
+    val pagerStartMonth = remember { YearMonth.now() }
+    val initialPagerPage = MONTH_PAGER_BASE_PAGE + ChronoUnit.MONTHS.between(pagerStartMonth, currentYearMonth).toInt()
+    val pagerState = rememberPagerState(initialPage = initialPagerPage, pageCount = { MONTH_PAGER_PAGE_COUNT })
+    val targetPage = remember { mutableIntStateOf(initialPagerPage) }
+    val pagerScope = rememberCoroutineScope()
 
+    LaunchedEffect(pagerState, pagerStartMonth) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
+            targetPage.intValue = page
+            viewModel.selectMonth(pagerStartMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong()))
+        }
+    }
     val monthFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl"))
     val displayMonth = currentYearMonth.format(monthFormatter).replaceFirstChar { it.uppercase() }
 
@@ -108,7 +134,10 @@ fun CalendarScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = viewModel::previousMonth) {
+                IconButton(onClick = {
+                    targetPage.intValue = (targetPage.intValue - 1).coerceAtLeast(0)
+                    pagerScope.launch { pagerState.animateScrollToPage(targetPage.intValue) }
+                }) {
                     Icon(imageVector = Icons.Default.ChevronLeft, contentDescription = "Poprzedni miesiąc")
                 }
                 Text(
@@ -116,7 +145,10 @@ fun CalendarScreen(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                IconButton(onClick = viewModel::nextMonth) {
+                IconButton(onClick = {
+                    targetPage.intValue = (targetPage.intValue + 1).coerceAtMost(MONTH_PAGER_PAGE_COUNT - 1)
+                    pagerScope.launch { pagerState.animateScrollToPage(targetPage.intValue) }
+                }) {
                     Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Następny miesiąc")
                 }
             }
@@ -138,13 +170,19 @@ fun CalendarScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Month Grid
-            MonthGrid(
-                yearMonth = currentYearMonth,
-                selectedDate = selectedDate,
-                duties = allDuties,
-                plannedOnlyDates = plannedOnlyDates,
-                onDateSelected = viewModel::selectDate
-            )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth().testTag("calendar-month-pager"),
+                key = { page -> pagerStartMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong()).toString() }
+            ) { page ->
+                MonthGrid(
+                    yearMonth = pagerStartMonth.plusMonths((page - MONTH_PAGER_BASE_PAGE).toLong()),
+                    selectedDate = selectedDate,
+                    duties = allDuties,
+                    plannedOnlyDates = plannedOnlyDates,
+                    onDateSelected = viewModel::selectDate
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -175,18 +213,26 @@ fun CalendarScreen(
                         }
                     }
                 }
-            } else if (dutiesOnSelectedDate.isEmpty()) {
+            }
+            if (dutiesOnSelectedDate.isEmpty()) {
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(20.dp),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "Brak zarejestrowanej służby w tym dniu",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        RailLogSecondaryButton(
+                            text = "DODAJ SŁUŻBĘ W TYM DNIU",
+                            onClick = { onNavigateToNewDuty(selectedDate) },
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
                         )
                     }
                 }
@@ -277,12 +323,29 @@ private fun MonthGrid(
                             val hasDuty = dayDuties.isNotEmpty()
                             val hasPlanOnly = date in plannedOnlyDates
                             val hasOvertime = dayDuties.any { it.overtimeMinutes > 0 || it.isWholeDutyOvertime }
+                            val workedMinutes = dayDuties.sumOf {
+                                (it.calculatedDurationMinutes ?: it.dutyDurationMinutes).coerceAtLeast(0)
+                            }
+                            val heatLevel = when {
+                                workedMinutes >= 12 * 60 -> 4
+                                workedMinutes >= 8 * 60 -> 3
+                                workedMinutes >= 4 * 60 -> 2
+                                workedMinutes > 0 -> 1
+                                else -> 0
+                            }
+                            val isToday = date == LocalDate.now()
+                            val heatAlphas = listOf(0f, .12f, .21f, .30f, .39f)
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
+                                color = when {
+                                    isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    heatLevel > 0 -> MaterialTheme.colorScheme.primary.copy(alpha = heatAlphas[heatLevel])
+                                    else -> Color.Transparent
+                                },
                                 border = when {
                                     isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    isToday -> BorderStroke(1.25.dp, MaterialTheme.colorScheme.tertiary)
                                     hasPlanOnly -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                     else -> null
                                 },

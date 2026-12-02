@@ -10,24 +10,32 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AlertDialog
@@ -56,8 +64,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +80,9 @@ import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
+import pl.raillog.app.core.util.GOOGLE_PLAY_MARKET_URL
+import pl.raillog.app.core.util.GOOGLE_PLAY_WEB_URL
+import pl.raillog.app.core.util.PRIVACY_POLICY_URL
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,6 +104,7 @@ fun SettingsScreen(
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showUndoDialog by remember { mutableStateOf(false) }
     var showClearPlanDialog by remember { mutableStateOf(false) }
+    var showLicensesDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
 
@@ -207,6 +221,7 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("settings-list")
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -214,14 +229,14 @@ fun SettingsScreen(
             // Section 1: THEME SELECTION
             item {
                 Spacer(modifier = Modifier.height(4.dp))
-                FormSectionHeader(title = "MOTYW APLIKACJI")
+                FormSectionHeader(title = "WYGLĄD")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            TonalSectionIcon(Icons.Default.Palette)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Wybór stylu wizualnego",
+                                text = "MOTYW APLIKACJI",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -256,13 +271,59 @@ fun SettingsScreen(
                 }
             }
 
+            // Section: PLAN SŁUŻB (opcjonalnie)
+            item {
+                FormSectionHeader(title = "PLAN SŁUŻB")
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TonalSectionIcon(Icons.Default.CalendarMonth)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Plan z pliku .ics", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Jeśli pracodawca udostępnia plan w pliku .ics, wczytaj go. Bez pliku aplikacja działa normalnie.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { planFilePickerLauncher.launch(arrayOf("*/*")) },
+                            enabled = !isProcessing,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ) {
+                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("IMPORTUJ PLAN (.ics)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        planInfo?.let { info ->
+                            val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Wczytany plan: ${info.from.format(fmt)} – ${info.to.format(fmt)} · ${info.count} służb",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            TextButton(onClick = { showClearPlanDialog = true }) {
+                                Text("WYCZYŚĆ PLAN", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Section 2: EXPORT
             item {
+                FormSectionHeader(title = "DANE I KOPIE")
                 FormSectionHeader(title = "EKSPORT DANYCH")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.TableChart, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            TonalSectionIcon(Icons.Default.TableChart)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
@@ -328,7 +389,7 @@ fun SettingsScreen(
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            TonalSectionIcon(Icons.Default.Backup)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
@@ -402,45 +463,6 @@ fun SettingsScreen(
                 }
             }
 
-            // Section: PLAN SŁUŻB (opcjonalnie)
-            item {
-                FormSectionHeader(title = "PLAN SŁUŻB (OPCJONALNIE)")
-                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Jeśli pracodawca udostępnia plan w pliku .ics, wczytaj go. Bez pliku aplikacja działa normalnie.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { planFilePickerLauncher.launch(arrayOf("*/*")) },
-                            enabled = !isProcessing,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        ) {
-                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("IMPORTUJ PLAN (.ics)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        planInfo?.let { info ->
-                            val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Wczytany plan: ${info.from.format(fmt)} – ${info.to.format(fmt)} · ${info.count} służb",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            TextButton(onClick = { showClearPlanDialog = true }) {
-                                Text("WYCZYŚĆ PLAN", color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            }
-
             // Section 4: PRIVACY & ABOUT
             item {
                 FormSectionHeader(title = "PRYWATNOŚĆ")
@@ -484,7 +506,7 @@ fun SettingsScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                            TonalSectionIcon(Icons.Default.Security, tint = MaterialTheme.colorScheme.tertiary)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Prywatność",
@@ -497,6 +519,25 @@ fun SettingsScreen(
                             text = "Bez kont, reklam i trackerów. Aplikacja działa w 100% offline — dane są tylko na Twoim telefonie; kopia zapasowa Androida może je przechować na Twoim koncie Google.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SettingsLinkRow(
+                            icon = Icons.Default.Security,
+                            title = "Polityka prywatności",
+                            subtitle = "Jak aplikacja przechowuje i chroni dane",
+                            onClick = { openExternalUrl(context, PRIVACY_POLICY_URL) }
+                        )
+                        SettingsLinkRow(
+                            icon = Icons.Default.Star,
+                            title = "Oceń w Google Play",
+                            subtitle = "Wystaw ocenę aplikacji",
+                            onClick = { openExternalUrl(context, GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_WEB_URL) }
+                        )
+                        SettingsLinkRow(
+                            icon = Icons.Default.Code,
+                            title = "Licencje open source",
+                            subtitle = "Informacje o użytych fontach",
+                            onClick = { showLicensesDialog = true }
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -523,6 +564,8 @@ fun SettingsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         val darkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                        TonalSectionIcon(Icons.Default.Info)
+                        Spacer(modifier = Modifier.height(12.dp))
                         Image(
                             painter = painterResource(
                                 id = if (darkBackground) R.drawable.ic_nivemi_logo_on_dark
@@ -558,6 +601,26 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showLicensesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicensesDialog = false },
+            title = { Text("Licencje open source", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("RailLog zawiera fonty opublikowane na licencji SIL Open Font License 1.1.")
+                    Text("Inter\nPlik: app/src/main/res/font/inter_variable.ttf\nCopyright 2016 The Inter project authors\nhttps://github.com/rsms/inter\nLicencja: SIL Open Font License 1.1\nhttps://openfontlicense.org/\nPełna treść: https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt")
+                    Text("JetBrains Mono\nPlik: app/src/main/res/font/jetbrains_mono_variable.ttf\nCopyright 2020 JetBrains\nhttps://www.jetbrains.com/mono/\nLicencja: SIL Open Font License 1.1\nhttps://openfontlicense.org/\nPełna treść: https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/OFL.txt")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicensesDialog = false }) { Text("ZAMKNIJ") }
+            }
+        )
     }
 
     if (showClearPlanDialog) {
@@ -728,6 +791,59 @@ private fun ThemeOptionRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TonalSectionIcon(
+    imageVector: ImageVector,
+    tint: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        shape = CircleShape,
+        color = tint.copy(alpha = 0.12f),
+        modifier = Modifier.size(36.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(imageVector, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsLinkRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TonalSectionIcon(icon)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Otwórz", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String, fallbackUrl: String? = null) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: Exception) {
+        if (fallbackUrl != null) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)))
+            } catch (_: Exception) {
+                Toast.makeText(context, "Nie znaleziono aplikacji do otwarcia linku", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(context, "Nie znaleziono aplikacji do otwarcia linku", Toast.LENGTH_LONG).show()
         }
     }
 }
