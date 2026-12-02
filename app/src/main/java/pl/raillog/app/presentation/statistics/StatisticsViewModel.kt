@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -23,6 +24,12 @@ data class PlanStats(
     val savedMinutes: Int
 )
 
+data class StatisticsUiState(
+    val statistics: StatisticsData = StatisticsData(),
+    val period: SelectedPeriod? = null,
+    val isLoading: Boolean = true
+)
+
 sealed class SelectedPeriod {
     data class Month(val yearMonth: YearMonth) : SelectedPeriod()
     object AllTime : SelectedPeriod()
@@ -37,14 +44,16 @@ class StatisticsViewModel(
     val selectedPeriod: StateFlow<SelectedPeriod> = _selectedPeriod.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val statistics: StateFlow<StatisticsData> = _selectedPeriod
+    val statisticsState: StateFlow<StatisticsUiState> = _selectedPeriod
         .flatMapLatest { period ->
             when (period) {
                 is SelectedPeriod.Month -> repository.getStatistics(period.yearMonth)
+                    .map { StatisticsUiState(it, period = period, isLoading = false) }
                 is SelectedPeriod.AllTime -> repository.getStatistics(null)
+                    .map { StatisticsUiState(it, period = period, isLoading = false) }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatisticsData())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatisticsUiState())
 
     /** Podsumowanie planu dla wybranego miesiąca; null poza widokiem miesiąca lub gdy brak planu na ten miesiąc. */
     val planStats: StateFlow<PlanStats?> = combine(

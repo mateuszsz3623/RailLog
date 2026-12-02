@@ -127,7 +127,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/history/*`, `presentation/detail/*`, `RailLogNavHost.kt`, repozytorium i DAO (bez zmiany schematu), test `RestoreDutyTest.kt`.
   Gotowe: test przywracania zielony, zrzuty Historii (lista, pusta) i Szczegółów. Sprawdź: S+Z.
 
-- [ ] **2.4 Statystyki** [Sonnet]
+- [x] **2.4 Statystyki** [Sonnet]
   Liczby okresu z `AnimatedCounter`: godziny, służby, nadgodziny, średnia długość służby. `RingGauge` dla godzin wobec normy w wybranym miesiącu. `BarChart` z 12 miesięcy (godziny + nadgodziny), rozkład dni tygodnia (7 słupków). Ranking serii i trasy zostają. Pusty stan zamiast zer.
   Pliki: `presentation/statistics/*`, ewentualnie `StatisticsData.kt` i repozytorium.
   Gotowe: zrzuty z danymi demo i puste. Sprawdź: S+Z.

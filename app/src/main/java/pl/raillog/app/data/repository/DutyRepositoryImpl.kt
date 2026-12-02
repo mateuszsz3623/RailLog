@@ -198,6 +198,14 @@ class DutyRepositoryImpl(
             val totalOvertimeMinutes = targetDuties.sumOf { it.overtimeMinutes }
             fun Duty.workedMinutes(): Int = calculatedDurationMinutes ?: dutyDurationMinutes.coerceAtLeast(0)
             val totalWorkedMinutes = targetDuties.sumOf { it.workedMinutes() }
+            val knownDurationDuties = targetDuties.filter {
+                it.calculatedDurationMinutes != null || it.dutyDurationMinutes > 0
+            }
+            val averageDutyMinutes = knownDurationDuties.takeIf { it.isNotEmpty() }
+                ?.let { known -> known.sumOf { it.workedMinutes() } / known.size }
+            val weekdayDistribution = List(7) { weekdayIndex ->
+                targetDuties.count { it.date.dayOfWeek.value - 1 == weekdayIndex }
+            }
 
             val currentMonthList = allDuties.filter {
                 it.date.year == now.year && it.date.monthValue == now.monthValue
@@ -264,7 +272,9 @@ class DutyRepositoryImpl(
                 currentMonthWorkedMinutes = currentMonthWorkedMinutes,
                 seriesRanking = seriesRanking,
                 topRoutes = topRoutes,
-                monthlyHistory = monthlyHistory
+                monthlyHistory = monthlyHistory,
+                weekdayDistribution = weekdayDistribution,
+                averageDutyMinutes = averageDutyMinutes
             )
         }.flowOn(Dispatchers.Default)
     }

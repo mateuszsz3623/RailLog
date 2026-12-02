@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
@@ -237,6 +238,61 @@ class ScreensScreenshotTest {
                 parentFile?.mkdirs()
                 composeRule.onRoot().captureRoboImage(absolutePath)
             }
+        }
+    }
+
+    @Test
+    fun recordsEmptyStatisticsInLightAndDarkThemes() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.STATISTICS, dark, empty = true) }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Brak danych w tym okresie").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            screenshotFile(ScreenshotScreen.STATISTICS, dark, empty = true).apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+        }
+    }
+
+    @Test
+    fun recordsScrolledStatisticsChartsInDarkTheme() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.STATISTICS, dark = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("GODZINY I NADGODZINY · 12 MIESIĘCY").fetchSemanticsNodes().isNotEmpty()
+        }
+        val list = composeRule.onNodeWithTag("statistics-list")
+        list.performScrollToIndex(7)
+        list.performScrollToIndex(3)
+        composeRule.waitForIdle()
+        val workingDirectory = File(System.getProperty("user.dir"))
+        val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
+        File(appDirectory, "build/outputs/roborazzi/statistics_charts_dark.png").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
+        }
+    }
+
+    @Test
+    fun recordsScrolledWeekdayChartInDarkTheme() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.STATISTICS, dark = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("GODZINY I NADGODZINY · 12 MIESIĘCY").fetchSemanticsNodes().isNotEmpty()
+        }
+        val list = composeRule.onNodeWithTag("statistics-list")
+        list.performScrollToIndex(7)
+        list.performScrollToIndex(4)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("SŁUŻBY WEDŁUG DNIA TYGODNIA").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        val workingDirectory = File(System.getProperty("user.dir"))
+        val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
+        File(appDirectory, "build/outputs/roborazzi/statistics_weekdays_dark.png").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
         }
     }
 

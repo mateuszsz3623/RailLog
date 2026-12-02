@@ -21,19 +21,24 @@ class WorkedHoursTest {
     @Test
     fun sumsWorkedTimeSeparatelyFromOvertimeAndFillsSixMonthGaps() = runBlocking {
         val current = YearMonth.now()
-        val dao = WorkedHoursFakeDutyDao(listOf(
+        val duties = listOf(
                 // A stored duration with overtime: worked time must not include overtime twice.
                 DutyEntity(date = current.atDay(2), startTime = "08:00", endTime = "14:00", dutyDurationMinutes = 360,
                     overtimeMinutes = 90, isWholeDutyOvertime = false),
                 // Older records may only have a persisted duration.
                 DutyEntity(date = current.minusMonths(2).atDay(4), dutyDurationMinutes = 245,
-                    overtimeMinutes = 30, isWholeDutyOvertime = false)
-        ))
+                    overtimeMinutes = 30, isWholeDutyOvertime = false),
+                // A service with no recorded time must not lower the average.
+                DutyEntity(date = current.atDay(5), dutyDurationMinutes = 0)
+        )
+        val dao = WorkedHoursFakeDutyDao(duties)
         val repository = DutyRepositoryImpl(dao, AutoBackupStore(File(System.getProperty("java.io.tmpdir"), "worked-hours-test")))
         val stats = repository.getStatistics().first()
         assertEquals(605, stats.totalWorkedMinutes)
         assertEquals(360, stats.currentMonthWorkedMinutes)
         assertEquals(120, stats.totalOvertimeMinutes)
+        assertEquals(302, stats.averageDutyMinutes)
+        assertEquals(List(7) { weekday -> duties.count { it.date.dayOfWeek.value - 1 == weekday } }, stats.weekdayDistribution)
         assertEquals(listOf(0f, 0f, 0f, 245f, 0f, 360f), buildSixMonthWorkedMinutes(stats, current))
     }
 }

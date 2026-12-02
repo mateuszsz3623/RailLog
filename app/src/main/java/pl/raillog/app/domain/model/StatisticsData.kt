@@ -28,5 +28,9 @@ data class StatisticsData(
     val currentMonthWorkedMinutes: Int = 0,
     val seriesRanking: List<SeriesStatItem> = emptyList(),
     val topRoutes: List<RouteStatItem> = emptyList(),
-    val monthlyHistory: List<MonthStatItem> = emptyList()
+    val monthlyHistory: List<MonthStatItem> = emptyList(),
+    /** Service counts from Monday to Sunday for the selected period. */
+    val weekdayDistribution: List<Int> = List(7) { 0 },
+    /** Mean duration among duties that have a stored or calculable duration. */
+    val averageDutyMinutes: Int? = null
 )
