@@ -2,7 +2,7 @@
 
 Autor: Claude (planista/architekt w Claude Code)
 Data: 2026-12-01
-Wersja planu: 2 (2026-12-02: nowa ikona — zadania 1.5–1.6; kilometry odcinków — zadania 2.8–2.10 oraz zmiany w 0.3, 4.1–4.3, 5.2–5.4, K.2)
+Wersja planu: 3 (2026-12-02 v2: nowa ikona 1.5–1.6, kilometry odcinków 2.8–2.10; v3: nowy Etap 5 — ekran „O aplikacji" ze zgłaszaniem sugestii, Dysk Google, Kalendarz, raport PDF, plan .ics z linku, ocena i aktualizacje z Google Play; dawny Etap 5 to teraz Etap 6, kontrola to Etap 7)
 Gałąź: `feature/kabina-pro` (od `feature/nivemi-o-aplikacji` = cały `main` + wpis logu + logotypy SVG NIVEMI)
 - **Tryb Kodera**: Claude Code — Opus jest architektem (zleca, sprawdza, commituje, wypycha gałąź roboczą), **koduje Sonnet** (podagent). Opus przejmuje zadanie po 2 nieudanych poprawkach Sonneta.
 
@@ -10,12 +10,15 @@ Przegląd aplikacji, konkurencji i roadmapa: `.ai/strategia.md`.
 
 ## Cel
 
-Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i polecają. Do tego potrzebne są: oprawa premium KABINA PRO (głębia, ruch, wykresy, ilustracje), nowa ikona, domknięcie słabości z przeglądu, opcjonalne kilometry odcinków z pamięcią tras, widżet, przypomnienia i skróty, „Rok na torach" z kolekcją i kartami do udostępniania oraz gotowość do publikacji w Google Play (po polsku).
+Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i polecają. Do tego potrzebne są: oprawa premium KABINA PRO (głębia, ruch, wykresy, ilustracje), nowa ikona, domknięcie słabości z przeglądu, opcjonalne kilometry odcinków z pamięcią tras, ekran „O aplikacji" z kontaktem do autora, kopie na Dysku Google i integracje (Kalendarz, raport PDF, plan z linku, Google Play), widżet, przypomnienia i skróty, „Rok na torach" z kolekcją i kartami do udostępniania oraz gotowość do publikacji w Google Play (po polsku).
 
 ## Decyzje
 
 - **Oprawa KABINA PRO** to ewolucja „KABINY": grafit, czerwień Griffin (primary), liczby mono (JetBrains Mono), Inter w tekście. Dochodzą radialna poświata i gradientowa krawędź kart hero, sprężyste animacje, animowane liczniki, wykresy Canvas i ilustracje liniowe Canvas. Ciemny motyw zostaje wiodący, jasny jest pełnoprawny. Kolory biorą się tylko z motywu, bez hexów w ekranach.
 - **Bez Material You** (kolory z tapety), bo marka ma być rozpoznawalna.
+- **Prywatność: „domyślnie na telefonie, chmura tylko gdy ją włączysz"** zamiast „w 100% offline". Aplikacja dostaje uprawnienie `INTERNET`, ale łączy się z siecią tylko w funkcjach, które użytkownik sam włączy lub wywoła: kopia na Dysku Google, plan .ics z linku, ocena i aktualizacje Google Play. Dalej bez reklam, analityki, śledzenia i kont RailLog. Autor nie dostaje żadnych danych, chyba że użytkownik sam wyśle wiadomość.
+- **Zgłaszanie sugestii przez aplikację pocztową** (`mailto:kontakt@nivemi.pl` z gotowym tematem i wersją). Bez serwera i bez Cloudflare.
+- **Dysk Google w dwóch wersjach**: prosta (wysłanie pliku kopii do aplikacji Dysk przez udostępnianie Androida, bez logowania) oraz automatyczna (zgoda Google na zakres `drive.appdata`, kopie w ukrytym folderze aplikacji na Dysku użytkownika, WorkManager). Drive REST v3 wołany zwykłym HTTP, bez ciężkiej biblioteki `google-api-client`.
 - **Baza Room zostaje w wersji 5.** Nowe funkcje liczą się z istniejących danych. Nowe ustawienia (przypomnienia, onboarding) trafiają do SharedPreferences, wzór `ThemePreferences.kt`.
 - **Google Play, tylko po polsku.** Teksty UI zostają w Kotlinie, a przeniesienie do `strings.xml` to roadmapa 3.2. W sklepie tytuł „RailLog: dziennik maszynisty", bo na iOS istnieje francuska aplikacja „RailLog".
 - **Narzędzia**: najnowsze stabilne AGP z linii **8.x** (nie 9.x), `compileSdk`/`targetSdk` **36** (wymóg Play od 31.08.2026), `minSdk` 26 bez zmian.
@@ -31,7 +34,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 ## Poza zakresem
 
 - Zarobki i dodatki (stawki, noc, święta, 50/100%), strażnik czasu pracy (11 h/35 h). To roadmapa 3.1.
-- Angielski i inne języki, wersja płatna, konta, synchronizacja w chmurze, Wear OS, osobny układ tabletowy.
+- Angielski i inne języki, wersja płatna, konta RailLog, synchronizacja na żywo między urządzeniami (kopia na Dysku to nie synchronizacja), formularz sugestii przez serwer (Cloudflare), Wear OS, osobny układ tabletowy.
 - Zmiany schematu bazy, tag `v*`.
 - Zakładanie konta Google Play i wysyłka do sklepu. Robi to właściciel według instrukcji z K.3.
 
@@ -130,12 +133,12 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Gotowe: zrzuty z danymi demo i puste. Sprawdź: S+Z.
 
 - [ ] **2.5 Kalendarz i Ustawienia** [Sonnet]
-  Kalendarz: tap w dzień bez służby pokazuje akcję „Dodaj służbę w tym dniu" (formularz z `date`). Komórki dni z tłem o intensywności zależnej od godzin (4 poziomy primary). Przewijanie miesięcy palcem (`HorizontalPager`) obok strzałek. Ustawienia: sekcje jako karty z ikonami w kółkach tonalnych (Wygląd, Plan służb, Dane i kopie, Prywatność, O aplikacji). Nowe pozycje: „Polityka prywatności" (otwiera URL ze stałej `PRIVACY_POLICY_URL` w `core/util/AppLinks.kt`, na razie `https://github.com/mateuszsz3623/RailLog/blob/main/docs/polityka-prywatnosci.md`), „Oceń w Google Play" (`market://details?id=pl.raillog.app` z fallbackiem https), „Licencje open source" (dialog z treścią jak w `THIRD_PARTY.md`).
+  Kalendarz: tap w dzień bez służby pokazuje akcję „Dodaj służbę w tym dniu" (formularz z `date`). Komórki dni z tłem o intensywności zależnej od godzin (4 poziomy primary). Przewijanie miesięcy palcem (`HorizontalPager`) obok strzałek. Ustawienia: sekcje jako karty z ikonami w kółkach tonalnych (Wygląd, Plan służb, Dane i kopie, Prywatność, O aplikacji). Nowe pozycje: „Polityka prywatności" (otwiera URL ze stałej `PRIVACY_POLICY_URL` w `core/util/AppLinks.kt`, na razie `https://github.com/mateuszsz3623/RailLog/blob/main/docs/polityka-prywatnosci.md`), „Oceń w Google Play" (`market://details?id=pl.raillog.app` z fallbackiem https), „Licencje open source" (dialog z treścią jak w `THIRD_PARTY.md`). W 5.1 te trzy pozycje przechodzą na ekran „O aplikacji".
   Pliki: `presentation/calendar/*`, `presentation/settings/*`, nowy `core/util/AppLinks.kt`.
   Gotowe: zrzuty obu ekranów. Sprawdź: S+Z.
 
 - [ ] **2.6 Onboarding** [Sonnet]
-  Ekran `presentation/onboarding/OnboardingScreen.kt`: `HorizontalPager` z 3 stronami (ilustracja Canvas, tytuł, opis): „Twój dziennik służb" (trasy, pociągi, pojazdy w 20 s), „W 100% prywatnie" (offline, bez kont i reklam), „Zacznij" (przyciski „Wczytaj plan .ics" i „Zapisz pierwszą służbę"). Wskaźnik stron i „Pomiń". Flaga `onboardingDone` w nowym `core/util/AppPreferences.kt` (SharedPreferences). Onboarding pokazuje się tylko, gdy flaga = false **i** baza nie ma służb. Przy aktualizacji z 2.3.0 z danymi flaga ustawia się od razu.
+  Ekran `presentation/onboarding/OnboardingScreen.kt`: `HorizontalPager` z 3 stronami (ilustracja Canvas, tytuł, opis): „Twój dziennik służb" (trasy, pociągi, pojazdy w 20 s), „Twoje dane, Twoja decyzja" (wszystko zostaje na telefonie, chmurę włączasz sam, bez reklam i śledzenia), „Zacznij" (przyciski „Wczytaj plan .ics" i „Zapisz pierwszą służbę"). Wskaźnik stron i „Pomiń". Flaga `onboardingDone` w nowym `core/util/AppPreferences.kt` (SharedPreferences). Onboarding pokazuje się tylko, gdy flaga = false **i** baza nie ma służb. Przy aktualizacji z 2.3.0 z danymi flaga ustawia się od razu.
   Pliki: `presentation/onboarding/*`, `core/util/AppPreferences.kt`, `RailLogNavHost.kt`/`MainActivity.kt`, test logiki „czy pokazać".
   Gotowe: test zielony, zrzuty 3 stron. Sprawdź: S+Z.
 
@@ -207,33 +210,84 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/history/*`.
   Gotowe: zrzut zakładki z danymi demo. Sprawdź: S+Z.
 
-### Etap 5 — Gotowość do Google Play
+### Etap 5 — O aplikacji, Dysk Google i integracje
 
-- [ ] **5.1 Wydanie** [Sonnet]
-  `versionCode = 10`, `versionName = "3.0.0"`. Release: `isMinifyEnabled = true`, `isShrinkResources = true`. W `proguard-rules.pro` reguły dla klas `@Serializable` używanych w backupie JSON, dla Room (jeśli potrzebne) i dla Glance/WorkManager (zwykle wbudowane). Usuń `<uses-permission android.permission.VIBRATE>`, bo haptyka przez `performHapticFeedback` go nie wymaga. W `.github/workflows/build-apk.yml` dodaj `./gradlew bundleRelease` i upload AAB jako artefakt Actions (`raillog-release-aab`), bez zmiany publikowania APK.
+- [ ] **5.1 Ekran „O aplikacji" i zgłaszanie sugestii** [Sonnet]
+  **Logo**: obecne `res/drawable/ic_nivemi_logo_on_dark.xml` i `ic_nivemi_logo_on_light.xml` są stare (całe białe, bez miętowej kropki). Wygeneruj je na nowo jako VectorDrawable z `svg.nivemi.logo/nivemi-logo-poziome-ciemne-tlo.svg` i `nivemi-logo-poziome-jasne-tlo.svg` (identyczne z księgą znaku NIVEMI v1.2: mięta #6FE3C4 na ciemnym, #0F9571 na jasnym). Kolory logo zostają firmowe, to jedyny wyjątek od zasady „kolory tylko z motywu". Zachowaj proporcje z `viewBox`.
+  **Ekran** `presentation/about/AboutScreen.kt` (trasa `about`, wejście z karty „O aplikacji" w Ustawieniach, która staje się krótkim wierszem z małym logo NIVEMI i strzałką). Od góry: ikona RailLog (z 1.6) + „RailLog" + „Wersja 3.0.0" (z `BuildConfig.VERSION_NAME`, mono). Pod spodem opis (dokładnie ten tekst):
+  > RailLog to dziennik służby dla maszynistów. Służbę zapisujesz w kilkanaście sekund: trasę, pociągi, pojazdy, godziny i nadgodziny. Potem wszystko masz pod ręką: historię, kalendarz, statystyki i podsumowanie roku.
+  >
+  > Twoje dane zostają na Twoim telefonie. Chmurę, na przykład kopię na Dysku Google, włączasz tylko wtedy, gdy sam tego chcesz. Bez reklam i bez śledzenia.
+
+  Dalej `HeroCard` z przyciskiem **„Zgłoś sugestię lub uwagę"** (FilledTonalButton z ikoną koperty, na całą szerokość karty) i podpisem „Masz pomysł albo coś nie działa? Napisz, czytam każdą wiadomość." Pod spodem lista: „Co nowego w 3.0" (dialog z listą zmian), „Polityka prywatności", „Oceń w Google Play", „Licencje open source" (przeniesione z 2.5). Na dole stopka: logo NIVEMI (wariant wg jasności tła, szer. ok. 120 dp), „Autor: Mateusz Szerszeń", link „nivemi.pl" (otwiera `https://nivemi.pl`), „© 2026 NIVEMI".
+  **Sugestie**: po kliknięciu arkusz (`ModalBottomSheet`) z trzema chipami „Sugestia" / „Błąd" / „Inne" i przyciskiem „Napisz e-mail". Czysta funkcja `FeedbackMail.build(type, appVersion, versionCode, androidRelease, sdkInt, deviceModel): FeedbackMail(to, subject, body)`: temat „RailLog 3.0.0 — sugestia" (lub „— błąd", „— uwaga"), treść: pusta linia na wiadomość, potem blok „---\nRailLog 3.0.0 (10)\nAndroid 15 (API 35)\nUrządzenie: <producent model>". Intent `ACTION_SENDTO` z `mailto:` + `EXTRA_EMAIL`, `EXTRA_SUBJECT`, `EXTRA_TEXT`. Przy `ActivityNotFoundException` pokaż dialog z adresem i przyciskiem „Kopiuj adres" (schowek + Snackbar). Stała `CONTACT_EMAIL = "kontakt@nivemi.pl"` i `NIVEMI_URL` w `core/util/AppLinks.kt`.
+  Zmień też tekst prywatności w Ustawieniach (dziś „działa w 100% offline") na: „Bez kont, reklam i śledzenia. Dane są na Twoim telefonie. Internet jest używany tylko w funkcjach, które sam włączysz: kopia na Dysku Google, plan z linku, aktualizacje z Google Play."
+  Pliki: `res/drawable/ic_nivemi_logo_on_*.xml`, nowe `presentation/about/*`, `presentation/settings/SettingsScreen.kt`, `RailLogNavHost.kt`, `Screen.kt`, `core/util/AppLinks.kt`, test `FeedbackMailTest.kt`, testy zrzutów ekranu O aplikacji i arkusza.
+  Gotowe: test zielony, zrzuty w obu motywach z miętową kropką w logo. Sprawdź: S+Z.
+
+- [ ] **5.2 Kopia na Dysk Google — wersja prosta** [Sonnet]
+  W Ustawieniach, w sekcji „Dane i kopie", dodaj przycisk „Wyślij kopię na Dysk Google". Tworzy plik kopii tak samo jak obecny eksport (`BackupManager.createBackupJson`) w `cacheDir/backup/raillog-kopia-RRRR-MM-DD.json`, udostępnia go przez istniejący `FileProvider` (`res/xml/file_paths.xml` ma już `cache-path`) intentem `ACTION_SEND` (`application/json`) z `setPackage("com.google.android.apps.docs")`. Gdy Dysku nie ma, użyj zwykłego wyboru aplikacji (`createChooser`). Pod przyciskiem „Przywróć z pliku" dopisz podpowiedź: „Plik możesz wybrać też z Dysku Google". Nazwa pliku z czystej funkcji (test).
+  Pliki: `presentation/settings/*`, ewentualnie `core/util/BackupManager.kt`, test `BackupFileNameTest.kt`.
+  Gotowe: test zielony, build zielony. Sprawdź: S.
+
+- [ ] **5.3 Automatyczna kopia na Dysku Google** [Sonnet, przegląd Opus]
+  Manifest: `android.permission.INTERNET`. Zależność `com.google.android.gms:play-services-auth` (najnowsza stabilna). Nowy pakiet `core/drive/`:
+  - `DriveAuth`: `Identity.getAuthorizationClient(context).authorize(AuthorizationRequest` ze `Scope("https://www.googleapis.com/auth/drive.appdata"))`. Gdy wynik `hasResolution()`, Ustawienia uruchamiają `pendingIntent` (`StartIntentSenderForResult`). W tle (Worker) tylko ciche `authorize`, a gdy wymaga zgody, powiadomienie „Połącz ponownie RailLog z Dyskiem Google" (kanał „Kopie zapasowe").
+  - `DriveClient` (HttpURLConnection + kotlinx-serialization, timeouty 20 s): `upload(name, json)` (multipart do `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`, `parents=["appDataFolder"]`), `list()` (`files?spaces=appDataFolder&fields=files(id,name,createdTime,size)&orderBy=createdTime desc`), `download(id)` (`alt=media`), `delete(id)`. Błąd 401 → jedno ponowienie z nowym tokenem.
+  - `DriveBackupPolicy` (czysty Kotlin): nazwa `raillog-auto-<RRRR-MM-DD_HHmm>.json`, które kopie usunąć (zostaje 10 najnowszych), czy kopia jest potrzebna (dane zmieniły się od ostatniej kopii: porównanie `max(updatedAt)` i liczby służb zapisanych w `AppPreferences`).
+  - `DriveBackupWorker` (WorkManager, `PeriodicWorkRequest` 1 dzień albo 7 dni, warunek: sieć; opcja „tylko Wi-Fi" → `UNMETERED`). Unikalne zadanie `UPDATE`.
+  Ustawienia, sekcja „Dane i kopie" → karta „Kopia na Dysku Google": stan („Nie połączono" / „Połączono · ostatnia kopia: 2 gru, 21:14"), „Połącz z Dyskiem Google", wybór „Wyłączona / Codziennie / Co tydzień", przełącznik „Tylko przez Wi-Fi", „Zrób kopię teraz", „Przywróć z Dysku" (lista kopii z datą i rozmiarem, wybór → istniejące potwierdzenie i przywracanie jak z pliku), „Odłącz" (wyłącza zadanie, czyści stan; jeśli API ma `revokeAccess`, wywołaj je). Wartości w `AppPreferences`. Kopia na Dysku to ten sam JSON co eksport do pliku.
+  Kod nie zawiera żadnego Client ID ani sekretu: klient OAuth typu Android rozpoznaje aplikację po nazwie pakietu i SHA-1 podpisu (konfiguruje go właściciel według K.3).
+  Pliki: `AndroidManifest.xml`, `libs.versions.toml`, `app/build.gradle.kts`, nowe `core/drive/*`, `presentation/settings/*`, `core/util/AppPreferences.kt`, `RailLogApplication.kt` (kanał powiadomień, ewentualnie ponowne zaplanowanie), testy `DriveBackupPolicyTest.kt` i `DriveFileListParsingTest.kt` (przykładowy JSON odpowiedzi Drive).
+  Gotowe: testy zielone, build zielony, w kodzie brak kluczy i ID. Sprawdź: S + `grep -rn "apps.googleusercontent.com\|AIza" app/src` pusty.
+
+- [ ] **5.4 Kalendarz telefonu (Google Calendar)** [Sonnet]
+  Przez `CalendarContract` (uprawnienia `READ_CALENDAR`, `WRITE_CALENDAR`, prośba dopiero przy włączaniu). Ustawienia → nowa karta „Kalendarz": wybór kalendarza (lista kalendarzy z prawem zapisu, z nazwą konta, np. Google), przełączniki „Plan służb w kalendarzu" i „Zapisane służby w kalendarzu", przycisk „Usuń wydarzenia RailLog z kalendarza". Każde wydarzenie RailLog ma w opisie znacznik `#raillog` i identyfikator źródła (`#raillog-plan-<id>` / `#raillog-duty-<id>`). `CalendarSync` przy każdej synchronizacji usuwa wydarzenia ze znacznikiem w wybranym kalendarzu w oknie od −60 dni do końca planu i wstawia je od nowa (prosto i bez mapowania id). Synchronizacja po imporcie planu, zapisie, edycji i usunięciu służby oraz po zmianie ustawień, w tle (`Dispatchers.IO`). Czysty `CalendarEventMapper`: tytuł („Służba 135 · Warszawa Wsch. → Kraków Gł." albo nazwa z planu), start i koniec z obsługą przejścia przez północ, całodniowe, gdy brak godzin, opis z pociągami i pojazdami + znacznik, strefa `Europe/Warsaw`.
+  Pliki: nowe `core/calendar/*`, `presentation/settings/*`, `AndroidManifest.xml`, miejsca zapisu i importu (ViewModele lub repozytorium), `AppPreferences`, test `CalendarEventMapperTest.kt`.
+  Gotowe: testy zielone (przez północ, bez godzin, znacznik w opisie). Sprawdź: S.
+
+- [ ] **5.5 Plan .ics z linku** [Sonnet]
+  Wydziel logikę z `SettingsViewModel.importPlan(icsText)` do `domain/plan/PlanImporter` (używa `IcsParser`), z którego korzystają ViewModel i Worker (zachowanie importu z pliku bez zmian). Ustawienia → „Plan służb": „Wczytaj z linku" (pole URL; `webcal://` zamień na `https://`; tylko `https`), pobranie (HttpURLConnection, timeout 15 s, maks. 2 MB, błędy po polsku: brak internetu, zły adres, to nie jest plik kalendarza). Po udanym imporcie link zapisuje się w `AppPreferences`. Wtedy widać: „Z linku · odświeżono 2 gru, 06:00", „Odśwież teraz", „Odłącz link". `PlanRefreshWorker` co 12 h (warunek: sieć) + przy starcie aplikacji, gdy ostatnie odświeżenie było > 6 h temu. Po odświeżeniu: przeliczenie przypomnień (3.2), odświeżenie widżetu (3.3), synchronizacja kalendarza (5.4).
+  Pliki: nowe `domain/plan/*`, `core/plan/PlanRefreshWorker.kt` (lub w `core/reminder/` obok innych Workerów), `presentation/settings/*`, `AppPreferences`, testy `PlanUrlTest.kt` (normalizacja i walidacja URL) i `PlanImporterTest.kt`.
+  Gotowe: testy zielone, import z pliku działa jak wcześniej (dotychczasowe testy zielone). Sprawdź: S.
+
+- [ ] **5.6 Raport miesięczny PDF** [Sonnet]
+  `core/report/MonthlyReportBuilder` (czysty Kotlin): z miesiąca i służb robi wiersze (data, nr służby, od–do, czas, nadgodziny, trasa, pociągi, km gdy `distanceEnabled`) i podsumowanie (liczba służb, suma godzin, nadgodzin, km, norma miesiąca z `WorkingTimeNorm.kt`). `MonthlyReportPdf` rysuje A4 pionowo (595×842 pt) przez `android.graphics.pdf.PdfDocument`, bez bibliotek: nagłówek „RailLog · Raport służb · grudzień 2026", opcjonalnie imię i nazwisko (pole w dialogu, zapamiętane w `AppPreferences`), tabela z podziałem na strony i powtarzanym nagłówkiem, podsumowanie, stopka „Wygenerowano w RailLog · strona 1/2". Czcionki Inter i JetBrains Mono z `res/font`. Wejście: w Statystykach przy wybranym miesiącu „Raport PDF" i w Ustawieniach „Dane i kopie" obok eksportu CSV. Akcje: „Zapisz" (`CreateDocument("application/pdf")`) i „Udostępnij" (`ACTION_SEND` przez `FileProvider`).
+  Pliki: nowe `core/report/*`, `presentation/statistics/*`, `presentation/settings/*`, `AppPreferences`, testy `MonthlyReportBuilderTest.kt` (sumy, przez północ, podział na strony) i, jeśli Robolectric obsługuje `PdfDocument`, test, że PDF ma > 0 stron.
+  Gotowe: testy zielone. Sprawdź: S.
+
+- [ ] **5.7 Google Play: ocena i aktualizacje** [Sonnet]
+  Zależności `com.google.android.play:review-ktx` i `app-update-ktx`. Czysta `ReviewPromptPolicy.shouldAsk(dutyCount, firstLaunchAt, lastAskedAt, now)`: ≥ 20 służb, ≥ 14 dni od pierwszego uruchomienia, nie częściej niż co 120 dni. Prośba o ocenę (`ReviewManager`) po udanym zapisie służby, gdy warunek spełniony. Daty w `AppPreferences` (pierwsze uruchomienie zapisywane przy starcie). Aktualizacje: przy starcie `AppUpdateManager.appUpdateInfo`, przy `UPDATE_AVAILABLE` i dozwolonym trybie elastycznym Snackbar „Dostępna nowa wersja · Pobierz", po pobraniu „Gotowe · Uruchom ponownie" (`completeUpdate`). Wszystko w `try/catch`: poza Google Play (APK z GitHuba) nic się nie dzieje.
+  Pliki: nowe `core/play/*`, `MainActivity.kt` lub `RailLogNavHost.kt`, `presentation/dutyform/*` (wywołanie po zapisie), `AppPreferences`, `libs.versions.toml`, `app/build.gradle.kts`, test `ReviewPromptPolicyTest.kt`.
+  Gotowe: testy zielone. Sprawdź: S.
+
+### Etap 6 — Gotowość do Google Play
+
+- [ ] **6.1 Wydanie** [Sonnet]
+  `versionCode = 10`, `versionName = "3.0.0"`. Release: `isMinifyEnabled = true`, `isShrinkResources = true`. W `proguard-rules.pro` reguły dla klas `@Serializable` używanych w backupie JSON, dla Room (jeśli potrzebne), dla Glance/WorkManager/Play Services/Play Review i Update (zwykle wbudowane) i dla klas odpowiedzi Drive (5.3). Usuń `<uses-permission android.permission.VIBRATE>`, bo haptyka przez `performHapticFeedback` go nie wymaga. W `.github/workflows/build-apk.yml` dodaj `./gradlew bundleRelease` i upload AAB jako artefakt Actions (`raillog-release-aab`), bez zmiany publikowania APK.
   Pliki: `app/build.gradle.kts`, `app/proguard-rules.pro`, `AndroidManifest.xml`, `.github/workflows/build-apk.yml`.
   Gotowe: `assembleRelease` i `bundleRelease` przechodzą (bez podpisu lokalnie to OK), testy zielone, YAML poprawny. Sprawdź: `./gradlew assembleDebug testDebugUnitTest assembleRelease bundleRelease`.
 
-- [ ] **5.2 Polityka prywatności i teksty sklepu** [Sonnet]
-  `docs/polityka-prywatnosci.md`: administrator NIVEMI, aplikacja działa offline, nie zbiera ani nie wysyła danych, nie ma reklam ani analityki, dane są tylko na urządzeniu, kopia zapasowa Androida (Google) zależy od ustawień użytkownika, powiadomienia są lokalne, eksport i udostępnianie tylko na żądanie, kontakt przez nivemi.pl, data wersji. `store/listing-pl.md`: tytuł „RailLog: dziennik maszynisty" (≤ 30 znaków), krótki opis (≤ 80), pełny opis (≤ 4000, sekcje z emoji, korzyści, funkcje, prywatność), słowa kluczowe ASO (maszynista, dziennik służb, nadgodziny, czas pracy, kolej, lokomotywa, plan służb, kilometry), wśród funkcji „licznik kilometrów z pamięcią tras (opcjonalnie)", „Co nowego w 3.0". `store/formularze.md`: odpowiedzi do Bezpieczeństwa danych (brak zbierania i udostępniania), oceny treści (PEGI 3), kategoria Produktywność, grupa docelowa 18+, reklamy: nie.
+- [ ] **6.2 Polityka prywatności i teksty sklepu** [Sonnet]
+  `docs/polityka-prywatnosci.md`: administrator NIVEMI (Mateusz Szerszeń), dane są domyślnie tylko na urządzeniu, autor nie zbiera i nie otrzymuje danych, brak reklam i analityki. Funkcje sieciowe włączane przez użytkownika: kopia na Dysku Google (zakres `drive.appdata`, plik trafia na konto Google użytkownika, autor nie ma do niego dostępu, odłączenie w Ustawieniach), plan .ics z linku (pobierany tylko podany adres), Google Play (ocena i aktualizacje obsługuje Google). Kalendarz: wydarzenia zapisywane lokalnie w kalendarzu wybranym przez użytkownika. Kopia zapasowa Androida zależy od ustawień użytkownika, powiadomienia są lokalne, e-mail z sugestią wysyła sam użytkownik ze swojej poczty. Kontakt: kontakt@nivemi.pl, data wersji. `store/listing-pl.md`: tytuł „RailLog: dziennik maszynisty" (≤ 30 znaków), krótki opis (≤ 80), pełny opis (≤ 4000, sekcje z emoji, korzyści, funkcje, prywatność), słowa kluczowe ASO (maszynista, dziennik służb, nadgodziny, czas pracy, kolej, lokomotywa, plan służb, kilometry), wśród funkcji „licznik kilometrów z pamięcią tras (opcjonalnie)", „Co nowego w 3.0". `store/formularze.md`: odpowiedzi do Bezpieczeństwa danych (sprawdź w aktualnej dokumentacji Google, jak oznaczyć przesyłanie kopii na własny Dysk użytkownika i pobieranie planu z podanego linku; reszta: brak zbierania i udostępniania; szyfrowanie w transmisji: tak, HTTPS; możliwość usunięcia: tak), oceny treści (PEGI 3), kategoria Produktywność, grupa docelowa 18+, reklamy: nie.
   Pliki: `docs/polityka-prywatnosci.md`, `store/listing-pl.md`, `store/formularze.md`.
   Gotowe: limity znaków spełnione. Sprawdź: `python3 -c` liczące znaki tytułu i opisów (w raporcie).
 
-- [ ] **5.3 Grafika sklepu** [Sonnet, przegląd Opus]
+- [ ] **6.3 Grafika sklepu** [Sonnet, przegląd Opus]
   `design/store/make_store_assets.py` (Pillow): bierze wybrane PNG z `app/build/outputs/roborazzi/` (ciemny motyw: Start, Formularz, Historia, Statystyki, Kalendarz, Rok na torach, Kolekcja, Widżet jeśli jest zrzut) i tworzy `store/screenshots/0N_<nazwa>.png` 1080×2340: grafitowy gradient (#0A0E14 → #1A212E) z czerwoną poświatą, u góry hasło (Inter z `app/src/main/res/font/inter_variable.ttf`, biały, 2 linie), niżej zrzut w zaokrąglonej ramce z cieniem. Hasła po polsku, krótkie (np. „Służba zapisana w 20 sekund"). `store/feature_graphic.png` 1024×500: logo + „RailLog" + „Dziennik maszynisty". `store/icon_512.png` z nowej ikony (`design/raillog_icon_512.png` z 1.6).
   Pliki: `design/store/make_store_assets.py`, `store/*`.
   Gotowe: pliki mają dokładne wymiary (skrypt to wypisuje), Opus akceptuje wygląd. Sprawdź: `./gradlew recordRoborazziDebug && python3 design/store/make_store_assets.py`.
 
-- [ ] **5.4 README i porządki** [Sonnet]
-  README: usuń opis „Podgląd pociągu na żywo" i akapit o kluczu PLK, dopisz nowe funkcje 3.0 (KABINA PRO, nowa ikona, kilometry odcinków z pamięcią tras, widżet, przypomnienia, skróty, Rok na torach, kolekcja, udostępnianie). Linia „**Aktualna wersja: …**" zostaje nietknięta (używa jej CI). `THIRD_PARTY.md`: dopisz nowe biblioteki z licencjami, jeśli wymagają atrybucji.
+- [ ] **6.4 README i porządki** [Sonnet]
+  README: usuń opis „Podgląd pociągu na żywo" i akapit o kluczu PLK, dopisz nowe funkcje 3.0 (KABINA PRO, nowa ikona, kilometry odcinków z pamięcią tras, kopie na Dysku Google, kalendarz, raport PDF, plan z linku, zgłaszanie sugestii, widżet, przypomnienia, skróty, Rok na torach, kolekcja, udostępnianie). Linia „**Aktualna wersja: …**" zostaje nietknięta (używa jej CI). `THIRD_PARTY.md`: dopisz nowe biblioteki z licencjami, jeśli wymagają atrybucji.
   Pliki: `README.md`, `THIRD_PARTY.md`.
   Gotowe: brak wzmianek o PLK (`grep -i plk README.md` pusty). Sprawdź: S.
 
-### Etap 6 — Kontrola przed publikacją (Opus z właścicielem)
+### Etap 7 — Kontrola przed publikacją (Opus z właścicielem)
 
 - [ ] **K.1 Pełny build i przegląd** [Opus]: `./gradlew assembleDebug testDebugUnitTest lintDebug assembleRelease bundleRelease recordRoborazziDebug` + przegląd kompletu zrzutów.
-- [ ] **K.2 Test na telefonie** [właściciel]: za zgodą właściciela PR do `main` **bez scalania**, CI zbuduje podpisane APK jako artefakt. Instalacja **na istniejący RailLog 2.3.0**. Lista kontrolna: dane zostały, onboarding się nie pokazał, Start/Formularz/Historia/Statystyki/Kalendarz w obu motywach, swipe i cofanie, widżet, przypomnienie (test: plan z końcem służby za kilka minut), skróty z ikony, Rok na torach i udostępnienie karty, nowa ikona na ekranie głównym (też ikona tematyczna Android 13+), kilometry: włączenie w Ustawieniach, wpis trasy, ta sama trasa w drugą stronę podpowiada km, sumy dnia/miesiąca/ogółem, po wyłączeniu km znikają, a po ponownym włączeniu wracają, wersja 3.0.0 w Ustawieniach. Uwagi jako D.x.
-- [ ] **K.3 Instrukcja Google Play** [Opus → właściciel]: konto dewelopera (25 USD), utworzenie aplikacji `pl.raillog.app`, Play App Signing z obecnym keystore jako kluczem przesyłania, test zamknięty (≥ 12 testerów przez 14 dni, maszyniści jako beta), listing i grafiki z `store/`, formularze z `store/formularze.md`, URL polityki prywatności, wysłanie AAB z artefaktu CI. Scalenie do `main` po słowie „scal".
+- [ ] **K.2 Test na telefonie** [właściciel]: za zgodą właściciela PR do `main` **bez scalania**, CI zbuduje podpisane APK jako artefakt. Instalacja **na istniejący RailLog 2.3.0**. Lista kontrolna: dane zostały, onboarding się nie pokazał, Start/Formularz/Historia/Statystyki/Kalendarz w obu motywach, swipe i cofanie, widżet, przypomnienie (test: plan z końcem służby za kilka minut), skróty z ikony, Rok na torach i udostępnienie karty, nowa ikona na ekranie głównym (też ikona tematyczna Android 13+), kilometry: włączenie w Ustawieniach, wpis trasy, ta sama trasa w drugą stronę podpowiada km, sumy dnia/miesiąca/ogółem, po wyłączeniu km znikają, a po ponownym włączeniu wracają, O aplikacji (logo z miętową kropką, „Zgłoś sugestię" otwiera e-mail do kontakt@nivemi.pl), wysłanie kopii na Dysk (prosto), połączenie z Dyskiem + „Zrób kopię teraz" + przywrócenie z Dysku, kalendarz (plan i służby widoczne w Google Calendar, usunięcie wydarzeń), plan z linku + odświeżenie, raport PDF miesiąca, wersja 3.0.0 w Ustawieniach. Uwagi jako D.x.
+- [ ] **K.3 Instrukcja Google Play** [Opus → właściciel]: konto dewelopera (25 USD), utworzenie aplikacji `pl.raillog.app`, **Google Cloud dla Dysku** (projekt, włączenie Google Drive API, ekran zgody OAuth z nazwą RailLog, logo, linkiem do polityki prywatności i zakresem `drive.appdata`; klienci OAuth typu Android dla `pl.raillog.app` z SHA-1: klucza debug, klucza przesyłania `raillog-release.jks` i klucza Play App Signing; publikacja ekranu zgody, a do tego czasu dodanie testerów) — przed K.2, bo bez tego „Połącz z Dyskiem" nie zadziała, Play App Signing z obecnym keystore jako kluczem przesyłania, test zamknięty (≥ 12 testerów przez 14 dni, maszyniści jako beta), listing i grafiki z `store/`, formularze z `store/formularze.md`, URL polityki prywatności, wysłanie AAB z artefaktu CI. Scalenie do `main` po słowie „scal".
 
 ## Drobne zmiany po drodze
 
