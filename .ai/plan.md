@@ -85,7 +85,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `core/designsystem/component/*`, `presentation/navigation/RailLogNavHost.kt` (tylko semantyka), test `ComponentsScreenshotTest.kt`.
   Gotowe: komponenty widoczne na zrzutach w obu motywach, ekrany kompilują się bez zmian wyglądu (poza nowymi tokenami). Sprawdź: S+Z.
 
-- [ ] **1.3 Wykresy (Canvas)** [Sonnet]
+- [x] **1.3 Wykresy (Canvas)** [Sonnet]
   W `core/designsystem/component/charts/`:
   - `BarChart(bars: List<BarEntry(label, value, overtimeValue)>)`: słupki z zaokrąglonymi górami, część nadgodzin w `chartOvertime` na wierzchu, linie siatki `chartGrid`, etykiety mono, wzrost słupków z animacją przy wejściu.
   - `RingGauge(progress: Float, centerText, label)`: łuk 270°, tor `surfaceContainerHighest`, wypełnienie gradientem primary, animowane.
