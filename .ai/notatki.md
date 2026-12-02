@@ -23,6 +23,8 @@
 
 ## Decyzje
 
+- **Ikona RailLog KABINA PRO (1.5)**: właściciel zatwierdził wariant 2 — zielony semafor. Wzorzec: `design/icon-propozycje/propozycja_2_zielony.jpg`. Stalowa obudowa w perspektywie, grafitowe tło, górna soczewka wygaszona, dolna świeci na zielono; czerwony pas słupka jest malowanym akcentem.
+
 - **Reguły pracy agentów**: jak w Nordtherm, ale sprawdzenie to `./gradlew assembleDebug` + `./gradlew testDebugUnitTest`; kontrola przed publikacją = pełny build + instalacja APK na telefonie właściciela; bez emulatora i telefonu na co dzień.
 - **Tryb Kodera**: automatyczny — Architekt sam woła Kodera w tle, modelem **GLM-5.3-Flash** (`zai-coding-plan/glm-5.3-flash`, wliczony w plan Z.AI).
 - **Plan 3.0 „KABINA PRO" (od 2026-12-01)** prowadzony w Claude Code: Opus = architekt (zleca, sprawdza, commituje, wypycha `feature/kabina-pro`), **Sonnet = Koder** (podagent). Strategia i roadmapa: `.ai/strategia.md`.

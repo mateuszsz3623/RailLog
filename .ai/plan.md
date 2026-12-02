@@ -100,7 +100,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `res/values/themes.xml`, nowy `res/values-night/themes.xml`, `AndroidManifest.xml`, `MainActivity.kt`, `RailLogNavHost.kt`, `libs.versions.toml`, `app/build.gradle.kts`.
   Gotowe: build zielony, przejścia w kodzie, brak twardego tła #0E1217 w jasnym motywie. Sprawdź: S.
 
-- [ ] **1.5 Nowa ikona — propozycje do wyboru** [Opus + właściciel]
+- [x] **1.5 Nowa ikona — propozycje do wyboru** [Opus + właściciel]
   Architekt generuje 3–4 koncepcje ikony (generator obrazów Codexa albo Antigravity CLI `~/.local/bin/agy`), styl KABINA PRO: tło grafit (#0A0E14 → #1A212E), akcent czerwień Griffin, prosty, gruby znak czytelny przy 48 px (np. motyw toru w perspektywie, semafora, czoła lokomotywy albo litery „R" z szyn). Bez napisów na ikonie („no text"). Koncepcje zapisuje w `design/icon-propozycje/propozycja_<n>.jpg` i pokazuje właścicielowi. **Architekt zatrzymuje się tu do wyboru.** Wybór (numer + ewentualne uwagi) zapisuje w `.ai/notatki.md`.
   Pliki: `design/icon-propozycje/*`, `.ai/notatki.md`.
   Gotowe: właściciel wybrał jedną propozycję.
