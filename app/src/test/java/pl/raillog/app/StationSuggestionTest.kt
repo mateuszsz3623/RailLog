@@ -55,6 +55,7 @@ private class StationSuggestionFakeDao(private val duties: List<DutyEntity>) : D
     override suspend fun getDutyByIdDirect(id: Long): DutyEntity? = duties.firstOrNull { it.id == id }
     override fun getLatestDuty(): Flow<DutyEntity?> = flowOf(duties.maxByOrNull { it.date })
     override suspend fun insertDuty(duty: DutyEntity) = 0L
+    override suspend fun insertDutyIfAbsent(duty: DutyEntity) = -1L
     override suspend fun insertAll(duties: List<DutyEntity>) = Unit
     override suspend fun updateDuty(duty: DutyEntity) = Unit
     override suspend fun deleteDuty(duty: DutyEntity) = Unit

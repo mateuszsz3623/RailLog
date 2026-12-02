@@ -88,6 +88,22 @@ class DutyRepositoryImpl(
         }
     }
 
+    override suspend fun restoreDuty(duty: Duty): Result<Unit> {
+        if (duty.id <= 0L) return Result.failure(IllegalArgumentException("Brak identyfikatora przywracanej służby"))
+        return try {
+            val insertedId = dutyDao.insertDutyIfAbsent(duty.toEntity())
+            if (insertedId == -1L) {
+                Result.failure(IllegalStateException("Identyfikator służby jest już zajęty"))
+            } else {
+                Result.success(Unit)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
     override suspend fun deleteDuty(id: Long) {
         dutyDao.deleteDutyById(id)
     }

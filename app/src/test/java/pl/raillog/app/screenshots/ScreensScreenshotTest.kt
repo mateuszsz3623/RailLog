@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -220,6 +221,39 @@ class ScreensScreenshotTest {
                 parentFile?.mkdirs()
                 composeRule.onRoot().captureRoboImage(absolutePath)
             }
+        }
+    }
+
+    @Test
+    fun recordsEmptyHistoryInLightAndDarkThemes() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.HISTORY, dark, empty = true) }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Brak zarejestrowanych służb").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            screenshotFile(ScreenshotScreen.HISTORY, dark, empty = true).apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+        }
+    }
+
+    @Test
+    fun historyUndoRestoresDeletedDuty() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.HISTORY, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(latestDutyRoute).fetchSemanticsNodes().isNotEmpty()
+        }
+        val deletedDuty = runBlocking { dutyRepository.getDutyByIdDirect(screenshotDutyId)!! }
+        historyViewModel.deleteDuty(deletedDuty)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Cofnij").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Cofnij").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(latestDutyRoute, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 

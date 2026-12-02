@@ -7,11 +7,12 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     object Calendar : Screen("calendar")
     
-    object DutyForm : Screen("duty_form?dutyId={dutyId}&prefilledVehicle={prefilledVehicle}&plannedId={plannedId}&date={date}") {
+    object DutyForm : Screen("duty_form?dutyId={dutyId}&prefilledVehicle={prefilledVehicle}&plannedId={plannedId}&date={date}&duplicateId={duplicateId}") {
         fun createRoute(dutyId: Long = 0L, date: String? = null): String = buildString {
             append("duty_form?dutyId=$dutyId")
             if (date != null) append("&date=$date")
         }
+        fun createDuplicateRoute(sourceDutyId: Long): String = "duty_form?dutyId=0&duplicateId=$sourceDutyId"
     }
 
     object DutyDetail : Screen("duty_detail/{dutyId}") {

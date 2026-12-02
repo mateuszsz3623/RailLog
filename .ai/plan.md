@@ -122,7 +122,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/dutyform/*`, `domain/repository/DutyRepository.kt`, `data/repository/DutyRepositoryImpl.kt`, `core/database/dao/DutyDao.kt` (zapytanie stacji, jeśli potrzebne, bez zmiany schematu), `RailLogNavHost.kt`, test `DutyFormValidationTest.kt`.
   Gotowe: testy walidacji zielone, zrzut formularza z błędem. Sprawdź: S+Z.
 
-- [ ] **2.3 Historia i Szczegóły** [Sonnet]
+- [x] **2.3 Historia i Szczegóły** [Sonnet]
   Repozytorium: `restoreDuty(duty)` wstawia służbę z tym samym id i odcinkami (test w Robolectric). Historia: `SwipeToDismissBox` (od końca do początku) usuwa, a Snackbar „Usunięto służbę · Cofnij" przywraca. Skeleton przy ładowaniu, `EmptyState`, osobny pusty stan wyszukiwania („Nic nie znaleziono"). Szczegóły: dla nieistniejącego id komunikat i powrót. Usunięcie wraca do listy ze Snackbarem „Cofnij". Akcje „Udostępnij" (tekst: data, godziny, trasa, pociągi, pojazdy przez `ACTION_SEND`) i „Duplikuj na dziś" (formularz z odcinkami tej służby i dzisiejszą datą). Shared element (`SharedTransitionLayout`) obejmuje datę i godziny z karty w Historii i nagłówek Szczegółów.
   Pliki: `presentation/history/*`, `presentation/detail/*`, `RailLogNavHost.kt`, repozytorium i DAO (bez zmiany schematu), test `RestoreDutyTest.kt`.
   Gotowe: test przywracania zielony, zrzuty Historii (lista, pusta) i Szczegółów. Sprawdź: S+Z.

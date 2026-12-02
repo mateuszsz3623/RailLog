@@ -98,7 +98,8 @@ class DutyFormViewModel(
     private val initialDutyId: Long = 0L,
     private val prefilledVehicle: String? = null,
     private val plannedId: Long = 0L,
-    private val initialDate: LocalDate? = null
+    private val initialDate: LocalDate? = null,
+    private val duplicateId: Long = 0L
 ) : ViewModel() {
 
     private val draftJson = Json { ignoreUnknownKeys = true }
@@ -148,10 +149,7 @@ class DutyFormViewModel(
         val source = latestDuty.value?.legs.orEmpty()
         if (source.isEmpty()) return
         _uiState.update { current ->
-            current.copy(legs = source.map { leg ->
-                val vehicle = if (!leg.vehicleSeries.isNullOrBlank() || !leg.vehicleNumber.isNullOrBlank()) leg.displayVehicle else ""
-                LegFormState(leg.startStation, leg.endStation, leg.trainNumber, vehicle)
-            })
+            current.copy(legs = source.map(DutyLeg::toLegFormState))
         }
     }
 
@@ -160,6 +158,8 @@ class DutyFormViewModel(
             loadExistingDuty(initialDutyId)
         } else if (restoredDraft == null && plannedId > 0L) {
             prefillFromPlan(plannedId)
+        } else if (restoredDraft == null && duplicateId > 0L) {
+            prefillDuplicate(duplicateId)
         }
         _uiState.onEach { state ->
             if (draftEnabled) {
@@ -204,6 +204,32 @@ class DutyFormViewModel(
             )
             _uiState.value = prefilled
             initialState.value = prefilled
+        }
+    }
+
+    private fun prefillDuplicate(id: Long) {
+        viewModelScope.launch {
+            val source = repository.getDutyByIdDirect(id) ?: return@launch
+            val copiedLegs = source.legs.map(DutyLeg::toLegFormState).ifEmpty { listOf(LegFormState()) }
+            val duplicated = _uiState.value.copy(
+                dutyId = 0L,
+                createdAt = 0L,
+                date = LocalDate.now(),
+                startTime = "",
+                endTime = "",
+                legs = copiedLegs,
+                overtimeHours = "",
+                overtimeMinutes = "",
+                isWholeDutyOvertime = false,
+                notes = "",
+                additionalNotes = "",
+                dutyCode = "",
+                plannedDurationMinutes = 0,
+                legacyVehicleSeries = null,
+                legacyVehicleNumber = null
+            )
+            _uiState.value = duplicated
+            initialState.value = duplicated
         }
     }
 
@@ -478,11 +504,17 @@ class DutyFormViewModel(
             dutyId: Long = 0L,
             prefilledVehicle: String? = null,
             plannedId: Long = 0L,
-            initialDate: LocalDate? = null
+            initialDate: LocalDate? = null,
+            duplicateId: Long = 0L
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate)
+                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate, duplicateId)
             }
         }
     }
+}
+
+private fun DutyLeg.toLegFormState(): LegFormState {
+    val vehicle = if (!vehicleSeries.isNullOrBlank() || !vehicleNumber.isNullOrBlank()) displayVehicle else ""
+    return LegFormState(startStation, endStation, trainNumber, vehicle)
 }

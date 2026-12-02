@@ -1,6 +1,9 @@
 package pl.raillog.app.presentation.history
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,6 +34,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -39,6 +44,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -52,9 +63,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,6 +78,10 @@ import pl.raillog.app.core.designsystem.PantographAmberDark
 import pl.raillog.app.core.designsystem.SignalGreen
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
+import pl.raillog.app.core.designsystem.component.EmptyState
+import pl.raillog.app.core.designsystem.component.EmptyStateAction
+import pl.raillog.app.core.designsystem.component.SkeletonCard
+import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.StationKnowledge
@@ -75,17 +94,42 @@ import java.util.Locale
 fun HistoryScreen(
     viewModel: HistoryViewModel,
     onNavigateToDutyDetail: (Long) -> Unit,
-    onNavigateToCalendar: () -> Unit
+    onNavigateToCalendar: () -> Unit,
+    onNavigateToNewDuty: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val currentTab by viewModel.currentTab.collectAsState()
     val filter by viewModel.filterState.collectAsState()
-    val monthGroups by viewModel.groupedDuties.collectAsState()
+    val dutiesState by viewModel.dutiesState.collectAsState()
+    val monthGroups = dutiesState.groups
+    val isLoading = dutiesState.isLoading
     val knowledgeType by viewModel.knowledgeType.collectAsState()
     val knowledgeQuery by viewModel.knowledgeQuery.collectAsState()
     val stationKnowledge by viewModel.stationKnowledgeList.collectAsState()
     val vehicleKnowledge by viewModel.vehicleKnowledgeList.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.deleteEvents.collect { event ->
+            when (event) {
+                is HistoryDeleteEvent.Deleted -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Usunięto służbę",
+                        actionLabel = "Cofnij",
+                        withDismissAction = true
+                    )
+                    if (result == SnackbarResult.ActionPerformed && viewModel.restoreDuty(event.duty).isFailure) {
+                        snackbarHostState.showSnackbar("Nie udało się cofnąć usunięcia")
+                    }
+                }
+                HistoryDeleteEvent.Failed -> snackbarHostState.showSnackbar("Nie udało się usunąć służby")
+            }
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -197,7 +241,11 @@ fun HistoryScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (monthGroups.isEmpty()) {
+                if (isLoading) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        repeat(3) { SkeletonCard(Modifier.fillMaxWidth(), lines = 2) }
+                    }
+                } else if (monthGroups.isEmpty() && filter.query.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -205,9 +253,18 @@ fun HistoryScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (filter.query.isNotEmpty()) "Brak wyników wyszukiwania" else "Brak zarejestrowanych służb",
+                            text = "Nic nie znaleziono",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (monthGroups.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize().padding(bottom = 60.dp), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            illustration = { RailsIllustration(Modifier.size(112.dp, 80.dp)) },
+                            title = "Brak zarejestrowanych służb",
+                            message = "Zapisane służby pojawią się tutaj.",
+                            primaryAction = EmptyStateAction("Zapisz pierwszą służbę", onNavigateToNewDuty)
                         )
                     }
                 } else {
@@ -221,10 +278,36 @@ fun HistoryScreen(
                             }
 
                             items(group.duties, key = { it.id }) { duty ->
-                                HistoryDutyItem(
-                                    duty = duty,
-                                    onClick = { onNavigateToDutyDetail(duty.id) }
-                                )
+                                val dismissState = rememberSwipeToDismissBoxState()
+                                LaunchedEffect(dismissState, duty.id) {
+                                    snapshotFlow { dismissState.settledValue }.collect { value ->
+                                        if (value == SwipeToDismissBoxValue.EndToStart) {
+                                            dismissState.reset()
+                                            viewModel.deleteDuty(duty)
+                                        }
+                                    }
+                                }
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = true,
+                                    backgroundContent = {
+                                        Box(
+                                            Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.error),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError,
+                                                modifier = Modifier.padding(horizontal = 24.dp))
+                                        }
+                                    }
+                                ) {
+                                    HistoryDutyItem(
+                                        duty = duty,
+                                        onClick = { onNavigateToDutyDetail(duty.id) },
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                }
                             }
 
                             item {
@@ -645,7 +728,9 @@ private fun MonthHeader(group: MonthGroup) {
 @Composable
 private fun HistoryDutyItem(
     duty: Duty,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?
 ) {
     val dayFormatter = DateTimeFormatter.ofPattern("dd", Locale("pl"))
     val dayOfWeekFormatter = DateTimeFormatter.ofPattern("EEE", Locale("pl"))
@@ -666,6 +751,7 @@ private fun HistoryDutyItem(
                 modifier = Modifier
                     .width(44.dp)
                     .padding(end = 6.dp)
+                    .historySharedElement(sharedTransitionScope, animatedVisibilityScope, "duty-${duty.id}-date")
             ) {
                 Text(
                     text = duty.date.format(dayFormatter),
@@ -752,9 +838,32 @@ private fun HistoryDutyItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                val timeRange = if (!duty.startTime.isNullOrBlank() && !duty.endTime.isNullOrBlank()) {
+                    "${duty.startTime} — ${duty.endTime}"
+                } else duty.startTime ?: duty.endTime
+                if (!timeRange.isNullOrBlank()) {
+                    Text(
+                        text = timeRange,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.historySharedElement(sharedTransitionScope, animatedVisibilityScope, "duty-${duty.id}-time")
+                    )
+                }
             }
         }
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.historySharedElement(
+    scope: SharedTransitionScope?,
+    visibilityScope: AnimatedVisibilityScope?,
+    key: String
+): Modifier = if (scope == null || visibilityScope == null) {
+    this
+} else {
+    with(scope) { this@historySharedElement.sharedElement(rememberSharedContentState(key), visibilityScope) }
 }
 
 @Composable

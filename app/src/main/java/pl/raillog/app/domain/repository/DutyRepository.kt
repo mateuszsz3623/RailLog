@@ -19,6 +19,7 @@ interface DutyRepository {
     suspend fun getDutyByIdDirect(id: Long): Duty?
     fun getLatestDuty(): Flow<Duty?>
     suspend fun saveDuty(duty: Duty): Long
+    suspend fun restoreDuty(duty: Duty): Result<Unit>
     suspend fun deleteDuty(id: Long)
     fun getFrequentVehicleSeries(): Flow<List<String>>
     fun getRecentVehicles(): Flow<List<String>>

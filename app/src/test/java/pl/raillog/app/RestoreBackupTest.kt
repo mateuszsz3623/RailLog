@@ -30,6 +30,11 @@ private class FakeDutyDao(initial: List<DutyEntity>) : DutyDao {
         data = data + duty
         return duty.id
     }
+    override suspend fun insertDutyIfAbsent(duty: DutyEntity): Long {
+        if (data.any { it.id == duty.id }) return -1L
+        data = data + duty
+        return duty.id
+    }
     override suspend fun insertAll(duties: List<DutyEntity>) {
         data = data + duties
     }

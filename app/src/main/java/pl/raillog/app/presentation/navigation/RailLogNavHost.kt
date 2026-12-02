@@ -2,6 +2,9 @@ package pl.raillog.app.presentation.navigation
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -35,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +67,7 @@ import kotlinx.coroutines.launch
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogMotion
 import pl.raillog.app.domain.repository.DutyRepository
+import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.repository.PlanRepository
 import pl.raillog.app.presentation.calendar.CalendarScreen
 import pl.raillog.app.presentation.calendar.CalendarViewModel
@@ -89,6 +94,7 @@ sealed class BottomNavItem(val screen: Screen, val title: String, val icon: Imag
     object Settings : BottomNavItem(Screen.Settings, "Ustawienia", Icons.Default.Settings)
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun RailLogNavHost(
     repository: DutyRepository,
@@ -99,6 +105,16 @@ fun RailLogNavHost(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    suspend fun showUndoSnackbar(duty: Duty) {
+        val result = snackbarHostState.showSnackbar(
+            message = "Usunięto służbę",
+            actionLabel = "Cofnij",
+            withDismissAction = true
+        )
+        if (result == SnackbarResult.ActionPerformed && repository.restoreDuty(duty).isFailure) {
+            snackbarHostState.showSnackbar("Nie udało się cofnąć usunięcia")
+        }
+    }
     val slideOffsetPx = with(LocalDensity.current) { 30.dp.roundToPx() }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -167,6 +183,8 @@ fun RailLogNavHost(
             }
         }
     ) { paddingValues ->
+        SharedTransitionLayout {
+        val sharedTransitionScope: SharedTransitionScope = this
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
@@ -248,7 +266,10 @@ fun RailLogNavHost(
                     },
                     onNavigateToCalendar = {
                         navController.navigate(Screen.Calendar.route)
-                    }
+                    },
+                    onNavigateToNewDuty = { navController.navigate(Screen.DutyForm.createRoute(0L)) },
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = this
                 )
             }
 
@@ -304,11 +325,16 @@ fun RailLogNavHost(
                         type = NavType.StringType
                         nullable = true
                         defaultValue = null
+                    },
+                    navArgument("duplicateId") {
+                        type = NavType.LongType
+                        defaultValue = 0L
                     }
                 )
             ) { backStackEntry ->
                 val dutyId = backStackEntry.arguments?.getLong("dutyId") ?: 0L
                 val plannedId = backStackEntry.arguments?.getLong("plannedId") ?: 0L
+                val duplicateId = backStackEntry.arguments?.getLong("duplicateId") ?: 0L
                 val rawPrefilled = backStackEntry.arguments?.getString("prefilledVehicle")
                 val initialDate = backStackEntry.arguments?.getString("date")?.let { raw ->
                     runCatching { java.time.LocalDate.parse(raw) }.getOrNull()
@@ -318,7 +344,7 @@ fun RailLogNavHost(
                 } else null
 
                 val vm: DutyFormViewModel = viewModel(
-                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate)
+                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId)
                 )
 
                 DutyFormScreen(
@@ -352,9 +378,28 @@ fun RailLogNavHost(
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToEdit = { id ->
                         navController.navigate("duty_form?dutyId=$id&prefilledVehicle=")
-                    }
+                    },
+                    onNavigateToDuplicate = { id ->
+                        navController.navigate(Screen.DutyForm.createDuplicateRoute(id))
+                    },
+                    onDutyDeleted = { deletedDuty ->
+                        val previousRoute = navController.previousBackStackEntry?.destination?.route
+                        if (previousRoute == Screen.History.route) {
+                            navController.popBackStack(Screen.History.route, inclusive = false)
+                        } else {
+                            navController.navigate(Screen.History.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                        scope.launch { showUndoSnackbar(deletedDuty) }
+                    },
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = this
                 )
             }
+        }
         }
     }
 }
