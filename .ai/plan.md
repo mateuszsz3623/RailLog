@@ -112,7 +112,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 2 — Ekrany i poprawki z przeglądu
 
-- [ ] **2.1 Start** [Sonnet]
+- [x] **2.1 Start** [Sonnet]
   `StatisticsData` dostaje `totalWorkedMinutes` i `currentMonthWorkedMinutes` (suma `durationMinutes` służb). `DashboardViewModel` udostępnia `isLoading`, godziny miesiąca, normę miesiąca z `WorkingTimeNorm.kt` (bez ICS) i minuty z 6 ostatnich miesięcy. W `DashboardScreen.kt`: `HeroCard` „DZIŚ" (data, status dnia, najbliższa służba z planu) z `AnimatedCounter` godzin miesiąca, `RingGauge` godziny/norma, kafle służb i nadgodzin, `Sparkline` 6 miesięcy, przycisk „NOWA SŁUŻBA" z `pressScale`, chipy pojazdów, ostatnia służba. Podczas ładowania `SkeletonCard` zamiast pustego stanu. Gdy brak służb, `EmptyState` (Rails) z akcjami „Zapisz pierwszą służbę" i „Wczytaj plan .ics" (Ustawienia).
   Pliki: `domain/model/StatisticsData.kt`, `data/repository/DutyRepositoryImpl.kt` (liczenie), `presentation/dashboard/*`, test `WorkedHoursTest.kt`.
   Gotowe: test sum zielony, zrzut Startu z danymi demo i pustego. Sprawdź: S+Z.

@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -27,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlinx.coroutines.runBlocking
 import pl.raillog.app.core.database.RailLogDatabase
+import pl.raillog.app.core.database.entity.PlannedDutyEntity
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.util.AutoBackupStore
@@ -37,6 +40,7 @@ import pl.raillog.app.presentation.calendar.CalendarScreen
 import pl.raillog.app.presentation.calendar.CalendarViewModel
 import pl.raillog.app.presentation.dashboard.DashboardScreen
 import pl.raillog.app.presentation.dashboard.DashboardViewModel
+import pl.raillog.app.presentation.navigation.RailLogNavHost
 import pl.raillog.app.presentation.detail.DutyDetailScreen
 import pl.raillog.app.presentation.detail.DutyDetailViewModel
 import pl.raillog.app.presentation.dutyform.DutyFormScreen
@@ -49,6 +53,7 @@ import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
 import java.time.YearMonth
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -119,7 +124,9 @@ class ScreensScreenshotTest {
         composeRule.setContent {
             val capture = request
             RailLogTheme(darkTheme = capture.dark) {
-                Surface(
+                if (capture.navHost) {
+                    RailLogNavHost(dutyRepository, planRepository, AppThemeMode.LIGHT) {}
+                } else Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
@@ -128,7 +135,8 @@ class ScreensScreenshotTest {
                             viewModel = dashboardViewModel,
                             onNavigateToNewDuty = {},
                             onNavigateToDutyDetail = {},
-                            onSaveFromPlan = {}
+                            onSaveFromPlan = {},
+                            onNavigateToSettings = {}
                         )
                         ScreenshotScreen.HISTORY -> HistoryScreen(
                             viewModel = historyViewModel,
@@ -192,22 +200,75 @@ class ScreensScreenshotTest {
         }
     }
 
+    @Test
+    fun recordsEmptyStartInLightAndDarkThemes() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        composeRule.waitForIdle()
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark, empty = true) }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Wczytaj plan .ics", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            screenshotFile(ScreenshotScreen.START, dark, empty = true).apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+        }
+    }
+
+    @Test
+    fun startShowsActionForUpcomingPlannedDuty() = runBlocking {
+        val date = java.time.LocalDate.now().plusDays(2)
+        val start = date.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        database.plannedDutyDao().insertAll(listOf(
+            PlannedDutyEntity(uid = "screenshot-plan", code = "135", kind = "SLUZBA", date = date,
+                startAt = start, endAt = start + 8 * 60 * 60 * 1000, importedAt = System.currentTimeMillis())
+        ))
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("ZAPISZ Z PLANU", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun emptyStartNavigatesToSettingsFromImportAction() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Wczytaj plan .ics", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Wczytaj plan .ics").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("MOTYW APLIKACJI", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun readyText(screen: ScreenshotScreen): String = when (screen) {
-        ScreenshotScreen.START -> "W TYM MIESIĄCU • ogółem $totalDutyCount"
+        ScreenshotScreen.START -> "SŁUŻBY W MIESIĄCU"
         ScreenshotScreen.HISTORY, ScreenshotScreen.DETAIL, ScreenshotScreen.CALENDAR -> latestDutyRoute
         ScreenshotScreen.FORM -> "Nowa Służba"
         ScreenshotScreen.STATISTICS -> currentMonthDutyCount.toString()
         ScreenshotScreen.SETTINGS -> "MOTYW APLIKACJI"
     }
 
-    private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean): File {
+    private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean, empty: Boolean = false): File {
         val workingDirectory = File(System.getProperty("user.dir"))
         val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
         val theme = if (dark) "dark" else "light"
-        return File(appDirectory, "build/outputs/roborazzi/${screen.fileName}_$theme.png")
+        val suffix = if (empty) "_empty" else ""
+        return File(appDirectory, "build/outputs/roborazzi/${screen.fileName}${suffix}_$theme.png")
     }
 
-    private data class CaptureRequest(val screen: ScreenshotScreen, val dark: Boolean)
+    private data class CaptureRequest(
+        val screen: ScreenshotScreen,
+        val dark: Boolean,
+        val empty: Boolean = false,
+        val navHost: Boolean = false
+    )
 
     private enum class ScreenshotScreen(val fileName: String) {
         START("start"),

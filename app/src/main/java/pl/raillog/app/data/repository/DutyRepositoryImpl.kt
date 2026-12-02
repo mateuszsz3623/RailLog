@@ -154,12 +154,15 @@ class DutyRepositoryImpl(
 
             val totalDuties = targetDuties.size
             val totalOvertimeMinutes = targetDuties.sumOf { it.overtimeMinutes }
+            fun Duty.workedMinutes(): Int = calculatedDurationMinutes ?: dutyDurationMinutes.coerceAtLeast(0)
+            val totalWorkedMinutes = targetDuties.sumOf { it.workedMinutes() }
 
             val currentMonthList = allDuties.filter {
                 it.date.year == now.year && it.date.monthValue == now.monthValue
             }
             val currentMonthDuties = currentMonthList.size
             val currentMonthOvertime = currentMonthList.sumOf { it.overtimeMinutes }
+            val currentMonthWorkedMinutes = currentMonthList.sumOf { it.workedMinutes() }
 
             // Series ranking
             val seriesGroups = targetDuties.flatMap { duty ->
@@ -199,14 +202,14 @@ class DutyRepositoryImpl(
             // Monthly history for trend view
             val monthGroups = allDuties.groupBy { "${it.date.year}-${it.date.monthValue.toString().padStart(2, '0')}" }
                 .toSortedMap(compareByDescending { it })
-
             val monthlyHistory = monthGroups.map { (yearMonth, monthDuties) ->
-                val sampleDate = monthDuties.first().date
+                val month = YearMonth.parse(yearMonth)
                 MonthStatItem(
                     yearMonth = yearMonth,
-                    displayMonth = sampleDate.format(polishMonthFormatter).replaceFirstChar { it.uppercase() },
+                    displayMonth = month.atDay(1).format(polishMonthFormatter).replaceFirstChar { it.uppercase() },
                     dutiesCount = monthDuties.size,
-                    overtimeMinutes = monthDuties.sumOf { it.overtimeMinutes }
+                    overtimeMinutes = monthDuties.sumOf { it.overtimeMinutes },
+                    workedMinutes = monthDuties.sumOf { it.workedMinutes() }
                 )
             }
 
@@ -215,6 +218,8 @@ class DutyRepositoryImpl(
                 totalOvertimeMinutes = totalOvertimeMinutes,
                 currentMonthDuties = currentMonthDuties,
                 currentMonthOvertimeMinutes = currentMonthOvertime,
+                totalWorkedMinutes = totalWorkedMinutes,
+                currentMonthWorkedMinutes = currentMonthWorkedMinutes,
                 seriesRanking = seriesRanking,
                 topRoutes = topRoutes,
                 monthlyHistory = monthlyHistory

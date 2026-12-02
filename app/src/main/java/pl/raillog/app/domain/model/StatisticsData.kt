@@ -15,7 +15,8 @@ data class MonthStatItem(
     val yearMonth: String, // e.g. "2026-10"
     val displayMonth: String, // e.g. "Październik 2026"
     val dutiesCount: Int,
-    val overtimeMinutes: Int
+    val overtimeMinutes: Int,
+    val workedMinutes: Int = 0
 )
 
 data class StatisticsData(
@@ -23,6 +24,8 @@ data class StatisticsData(
     val totalOvertimeMinutes: Int = 0,
     val currentMonthDuties: Int = 0,
     val currentMonthOvertimeMinutes: Int = 0,
+    val totalWorkedMinutes: Int = 0,
+    val currentMonthWorkedMinutes: Int = 0,
     val seriesRanking: List<SeriesStatItem> = emptyList(),
     val topRoutes: List<RouteStatItem> = emptyList(),
     val monthlyHistory: List<MonthStatItem> = emptyList()

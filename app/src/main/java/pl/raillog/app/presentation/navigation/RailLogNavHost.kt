@@ -227,6 +227,13 @@ fun RailLogNavHost(
                     },
                     onSaveFromPlan = { plannedId ->
                         navController.navigate("duty_form?dutyId=0&plannedId=$plannedId")
+                    },
+                    onNavigateToSettings = {
+                        navController.navigate(Screen.Settings.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }
