@@ -2,8 +2,13 @@ package pl.raillog.app.presentation.navigation
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -42,8 +47,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.tween
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -54,6 +61,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import pl.raillog.app.core.designsystem.AppThemeMode
+import pl.raillog.app.core.designsystem.RailLogMotion
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
 import pl.raillog.app.presentation.calendar.CalendarScreen
@@ -91,6 +99,7 @@ fun RailLogNavHost(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val slideOffsetPx = with(LocalDensity.current) { 30.dp.roundToPx() }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -161,7 +170,43 @@ fun RailLogNavHost(
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
-            modifier = Modifier.padding(paddingValues)
+            modifier = Modifier.padding(paddingValues),
+            enterTransition = {
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                when {
+                    initialRoute.isDetailOrFormRoute() || targetRoute.isDetailOrFormRoute() -> sharedAxisEnterTransition(slideOffsetPx)
+                    initialRoute.isBottomTabRoute() && targetRoute.isBottomTabRoute() -> bottomTabEnterTransition()
+                    else -> fadeIn(tween(700))
+                }
+            },
+            exitTransition = {
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                when {
+                    initialRoute.isDetailOrFormRoute() || targetRoute.isDetailOrFormRoute() -> sharedAxisExitTransition(-slideOffsetPx)
+                    initialRoute.isBottomTabRoute() && targetRoute.isBottomTabRoute() -> bottomTabExitTransition()
+                    else -> fadeOut(tween(700))
+                }
+            },
+            popEnterTransition = {
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                when {
+                    initialRoute.isDetailOrFormRoute() || targetRoute.isDetailOrFormRoute() -> sharedAxisEnterTransition(-slideOffsetPx)
+                    initialRoute.isBottomTabRoute() && targetRoute.isBottomTabRoute() -> bottomTabEnterTransition()
+                    else -> fadeIn(tween(700))
+                }
+            },
+            popExitTransition = {
+                val initialRoute = initialState.destination.route
+                val targetRoute = targetState.destination.route
+                when {
+                    initialRoute.isDetailOrFormRoute() || targetRoute.isDetailOrFormRoute() -> sharedAxisExitTransition(slideOffsetPx)
+                    initialRoute.isBottomTabRoute() && targetRoute.isBottomTabRoute() -> bottomTabExitTransition()
+                    else -> fadeOut(tween(700))
+                }
+            }
         ) {
             // Dashboard
             composable(Screen.Dashboard.route) {
@@ -298,6 +343,33 @@ fun RailLogNavHost(
         }
     }
 }
+
+private fun String?.isBottomTabRoute(): Boolean = when (this) {
+    Screen.Dashboard.route, Screen.History.route, Screen.Statistics.route, Screen.Settings.route -> true
+    else -> false
+}
+
+private fun String?.isDetailOrFormRoute(): Boolean =
+    this?.startsWith("duty_form") == true || this?.startsWith("duty_detail/") == true
+
+private fun sharedAxisEnterTransition(offsetPx: Int): EnterTransition =
+    slideInHorizontally(
+        initialOffsetX = { offsetPx },
+        animationSpec = tween(RailLogMotion.longDurationMillis, easing = RailLogMotion.emphasized)
+    ) + fadeIn(tween(RailLogMotion.longDurationMillis, easing = RailLogMotion.emphasized))
+
+private fun sharedAxisExitTransition(offsetPx: Int): ExitTransition =
+    slideOutHorizontally(
+        targetOffsetX = { offsetPx },
+        animationSpec = tween(RailLogMotion.longDurationMillis, easing = RailLogMotion.emphasized)
+    ) + fadeOut(tween(RailLogMotion.longDurationMillis, easing = RailLogMotion.emphasized))
+
+private fun bottomTabEnterTransition(): EnterTransition =
+    fadeIn(tween(RailLogMotion.shortDurationMillis, delayMillis = RailLogMotion.shortDurationMillis, easing = RailLogMotion.emphasized)) +
+        scaleIn(initialScale = .96f, animationSpec = tween(RailLogMotion.shortDurationMillis, delayMillis = RailLogMotion.shortDurationMillis, easing = RailLogMotion.emphasized))
+
+private fun bottomTabExitTransition(): ExitTransition =
+    fadeOut(tween(RailLogMotion.shortDurationMillis, easing = RailLogMotion.emphasized))
 
 @Composable
 private fun CompactNavItem(

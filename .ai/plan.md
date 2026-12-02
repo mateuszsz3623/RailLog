@@ -95,7 +95,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `component/charts/*`, test `ChartsScreenshotTest.kt`.
   Gotowe: zrzuty wykresów z przykładowymi danymi w obu motywach. Sprawdź: S+Z.
 
-- [ ] **1.4 Splash i przejścia** [Sonnet]
+- [x] **1.4 Splash i przejścia** [Sonnet]
   Dodaj `androidx.core:core-splashscreen`. W `themes.xml` ustaw `Theme.RailLog.Starting` (tło #0A0E14, ikona `@mipmap/ic_launcher_foreground` lub `@drawable/ic_launcher_foreground`, `postSplashScreenTheme`) oraz osobne tło okna dla jasnego (`values/themes.xml`, #F1F5F9) i ciemnego (`values-night/themes.xml`, #0A0E14). `installSplashScreen()` w `MainActivity`. W `RailLogNavHost.kt` dodaj przejścia: między zakładkami paska fade-through (fade + lekka skala 0.96→1), do Szczegółów i Formularza shared-axis X (slide 30 dp + fade). Czasy i easing z `RailLogMotion`. Predictive back przez `android:enableOnBackInvokedCallback="true"` w manifeście.
   Pliki: `res/values/themes.xml`, nowy `res/values-night/themes.xml`, `AndroidManifest.xml`, `MainActivity.kt`, `RailLogNavHost.kt`, `libs.versions.toml`, `app/build.gradle.kts`.
   Gotowe: build zielony, przejścia w kodzie, brak twardego tła #0E1217 w jasnym motywie. Sprawdź: S.

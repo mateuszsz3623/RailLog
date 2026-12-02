@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.RailLog" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#0E1217</item>
-        <item name="android:navigationBarColor">#0E1217</item>
-        <item name="android:windowBackground">#0E1217</item>
+        <item name="android:statusBarColor">#F1F5F9</item>
+        <item name="android:navigationBarColor">#F1F5F9</item>
+        <item name="android:windowBackground">#F1F5F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Theme.RailLog.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0A0E14</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.RailLog</item>
     </style>
 </resources>
