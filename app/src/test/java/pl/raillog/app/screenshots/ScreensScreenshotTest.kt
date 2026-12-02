@@ -14,13 +14,17 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import pl.raillog.app.core.database.RailLogDatabase
 import pl.raillog.app.core.database.entity.PlannedDutyEntity
 import pl.raillog.app.core.designsystem.AppThemeMode
@@ -245,6 +250,81 @@ class ScreensScreenshotTest {
             composeRule.onAllNodesWithText("MOTYW APLIKACJI", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun formShowsInlineValidationAndWorksWithoutDutyHistory() = runBlocking {
+        database.dutyDao().deleteAllDuties()
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread {
+                request = CaptureRequest(ScreenshotScreen.FORM, dark)
+            }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Nowa Służba", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.runOnUiThread { formViewModel.saveDuty() }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Podaj stację, numer pociągu lub pojazd", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(composeRule.onAllNodesWithText("Jak ostatnio").fetchSemanticsNodes().isEmpty())
+            composeRule.mainClock.advanceTimeBy(10_000)
+            composeRule.onNodeWithText("Rozpoczęcie (np. 22:00)").performScrollTo()
+            composeRule.waitForIdle()
+            val workingDirectory = File(System.getProperty("user.dir"))
+            val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
+            val theme = if (dark) "dark" else "light"
+            File(appDirectory, "build/outputs/roborazzi/form_error_$theme.png").apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+        }
+    }
+
+    @Test
+    fun copyLastDutyCopiesOnlyLegsAndBecomesNoopWithoutHistory() = runBlocking {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.FORM, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Jak ostatnio").fetchSemanticsNodes().isNotEmpty()
+        }
+        val source = dutyRepository.getLatestDuty().first()!!
+        val before = formViewModel.uiState.value
+        val expectedLegs = source.legs.map { leg ->
+            pl.raillog.app.presentation.dutyform.LegFormState(
+                startStation = leg.startStation,
+                endStation = leg.endStation,
+                trainNumber = leg.trainNumber,
+                vehicle = if (leg.vehicleSeries.isNullOrBlank() && leg.vehicleNumber.isNullOrBlank()) "" else leg.displayVehicle
+            )
+        }
+        composeRule.onNodeWithText("Jak ostatnio").performClick()
+        composeRule.waitUntil(10_000) { formViewModel.uiState.value.legs == expectedLegs }
+        val copied = formViewModel.uiState.value
+        assertEquals(expectedLegs, copied.legs)
+        assertEquals(before.date, copied.date)
+        assertEquals(before.startTime, copied.startTime)
+        assertEquals(before.endTime, copied.endTime)
+
+        database.dutyDao().deleteAllDuties()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Jak ostatnio").fetchSemanticsNodes().isEmpty()
+        }
+        val unchanged = formViewModel.uiState.value
+        composeRule.runOnUiThread { formViewModel.copyLastDutyLegs() }
+        composeRule.waitForIdle()
+        assertEquals(unchanged, formViewModel.uiState.value)
+    }
+
+    @Test
+    fun failedEmptySubmitDoesNotTriggerDiscardDialogWhenReturning() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.FORM, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Nowa Służba", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.runOnUiThread { formViewModel.saveDuty() }
+        composeRule.waitUntil(10_000) { !formViewModel.isDirty.value }
+        composeRule.onNodeWithContentDescription("Wróć").performClick()
+        assertTrue(composeRule.onAllNodesWithText("Odrzucić zmiany?").fetchSemanticsNodes().isEmpty())
     }
 
     private fun readyText(screen: ScreenshotScreen): String = when (screen) {

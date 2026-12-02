@@ -117,7 +117,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `domain/model/StatisticsData.kt`, `data/repository/DutyRepositoryImpl.kt` (liczenie), `presentation/dashboard/*`, test `WorkedHoursTest.kt`.
   Gotowe: test sum zielony, zrzut Startu z danymi demo i pustego. Sprawdź: S+Z.
 
-- [ ] **2.2 Formularz** [Sonnet]
+- [x] **2.2 Formularz** [Sonnet]
   Czysta funkcja `validateDutyForm(state): List<FormError>` (nowy plik w `presentation/dutyform/`) blokuje zapis, gdy nie podano obu godzin i żaden odcinek nie ma stacji, pociągu ani pojazdu. Zostaje też walidacja formatu godzin. Błędy inline pod polami i Snackbar zamiast `Toast`. Podpowiedzi stacji: `ExposedDropdownMenu`/lista pod polem z unikalnymi stacjami z historii (metoda repozytorium, max 6, dopasowanie od początku, bez wielkości liter i polskich znaków). Chip „Jak ostatnio" kopiuje odcinki ostatniej służby (bez daty i godzin). Przy polach godzin ikona zegara otwiera M3 `TimePicker` w dialogu, a wpis tekstowy z parserem zostaje. Trasa formularza dostaje opcjonalny argument `date` (ISO) ustawiający datę.
   Pliki: `presentation/dutyform/*`, `domain/repository/DutyRepository.kt`, `data/repository/DutyRepositoryImpl.kt`, `core/database/dao/DutyDao.kt` (zapytanie stacji, jeśli potrzebne, bez zmiany schematu), `RailLogNavHost.kt`, test `DutyFormValidationTest.kt`.
   Gotowe: testy walidacji zielone, zrzut formularza z błędem. Sprawdź: S+Z.

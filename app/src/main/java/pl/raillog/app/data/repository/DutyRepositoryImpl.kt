@@ -31,6 +31,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.text.Normalizer
 import java.util.Locale
 
 class DutyRepositoryImpl(
@@ -136,6 +137,31 @@ class DutyRepositoryImpl(
             .distinct()
             .take(4)
         }.flowOn(Dispatchers.Default)
+    }
+
+    override fun getStationSuggestions(prefix: String): Flow<List<String>> {
+        val normalizedPrefix = normalizeStationText(prefix)
+        return dutyDao.getAllDuties().map { entities ->
+            val seen = mutableSetOf<String>()
+            entities.asSequence()
+                .map { it.toDomain() }
+                .flatMap { it.legs.asSequence() }
+                .flatMap { sequenceOf(it.startStation, it.endStation) }
+                .map(String::trim)
+                .filter(String::isNotBlank)
+                .filter { station ->
+                    val normalized = normalizeStationText(station)
+                    normalized.startsWith(normalizedPrefix) && seen.add(normalized)
+                }
+                .take(6)
+                .toList()
+        }.flowOn(Dispatchers.Default)
+    }
+
+    private fun normalizeStationText(value: String): String {
+        val foldedPolish = value.lowercase(Locale.ROOT).replace('ł', 'l')
+        return Normalizer.normalize(foldedPolish, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
     }
 
     override fun getStatistics(selectedMonth: YearMonth?): Flow<StatisticsData> {

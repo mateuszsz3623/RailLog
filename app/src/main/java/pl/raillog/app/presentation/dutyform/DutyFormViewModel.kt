@@ -61,7 +61,9 @@ data class DutyFormState(
     // Planowy czas służby (gdy formularz otwarty z planu), do podpowiedzi o dłuższej służbie
     val plannedDurationMinutes: Int = 0,
     @Transient
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    @Transient
+    val hasAttemptedSave: Boolean = false
 ) {
     val calculatedDurationMinutes: Int?
         get() = DutyTimeCalculator.calculateDurationMinutes(startTime, endTime)
@@ -95,7 +97,8 @@ class DutyFormViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val initialDutyId: Long = 0L,
     private val prefilledVehicle: String? = null,
-    private val plannedId: Long = 0L
+    private val plannedId: Long = 0L,
+    private val initialDate: LocalDate? = null
 ) : ViewModel() {
 
     private val draftJson = Json { ignoreUnknownKeys = true }
@@ -106,7 +109,8 @@ class DutyFormViewModel(
             listOf(LegFormState(vehicle = prefilledVehicle))
         } else {
             listOf(LegFormState())
-        }
+        },
+        date = if (initialDutyId == 0L && plannedId == 0L) initialDate ?: LocalDate.now() else LocalDate.now()
     )
 
     // Stan początkowy (po wczytaniu z bazy / prefill) do wykrywania niezapisanych zmian
@@ -134,6 +138,22 @@ class DutyFormViewModel(
 
     val recentRoutes: StateFlow<List<List<String>>> = repository.getRecentRoutes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val latestDuty: StateFlow<Duty?> = repository.getLatestDuty()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun getStationSuggestions(prefix: String) = repository.getStationSuggestions(prefix)
+
+    fun copyLastDutyLegs() {
+        val source = latestDuty.value?.legs.orEmpty()
+        if (source.isEmpty()) return
+        _uiState.update { current ->
+            current.copy(legs = source.map { leg ->
+                val vehicle = if (!leg.vehicleSeries.isNullOrBlank() || !leg.vehicleNumber.isNullOrBlank()) leg.displayVehicle else ""
+                LegFormState(leg.startStation, leg.endStation, leg.trainNumber, vehicle)
+            })
+        }
+    }
 
     init {
         if (restoredDraft == null && initialDutyId > 0L) {
@@ -164,11 +184,12 @@ class DutyFormViewModel(
 
     private fun combineDirty(): StateFlow<Boolean> =
         kotlinx.coroutines.flow.combine(_uiState, initialState) { current, initial ->
-            current.copy(isSaving = false) != initial.copy(isSaving = false)
+            current.copy(isSaving = false, hasAttemptedSave = false) != initial.copy(isSaving = false, hasAttemptedSave = false)
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            _uiState.value.copy(isSaving = false) != initialState.value.copy(isSaving = false)
+            _uiState.value.copy(isSaving = false, hasAttemptedSave = false) !=
+                initialState.value.copy(isSaving = false, hasAttemptedSave = false)
         )
 
     private fun prefillFromPlan(id: Long) {
@@ -379,12 +400,11 @@ class DutyFormViewModel(
     fun saveDuty() {
         if (_uiState.value.isSaving) return
         normalizeTimes()
+        _uiState.update { it.copy(hasAttemptedSave = true) }
         val current = _uiState.value
-
-        val startInvalid = current.startTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(current.startTime) == null
-        val endInvalid = current.endTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(current.endTime) == null
-        if (startInvalid || endInvalid) {
-            viewModelScope.launch { _errorEvent.emit("Popraw godziny, np. 06:15") }
+        val validationErrors = validateDutyForm(current)
+        if (validationErrors.isNotEmpty()) {
+            viewModelScope.launch { _errorEvent.emit(validationErrors.first().message) }
             return
         }
 
@@ -457,10 +477,11 @@ class DutyFormViewModel(
             planRepository: PlanRepository,
             dutyId: Long = 0L,
             prefilledVehicle: String? = null,
-            plannedId: Long = 0L
+            plannedId: Long = 0L,
+            initialDate: LocalDate? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId)
+                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate)
             }
         }
     }

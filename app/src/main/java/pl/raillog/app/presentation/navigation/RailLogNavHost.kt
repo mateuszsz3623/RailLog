@@ -285,7 +285,7 @@ fun RailLogNavHost(
 
             // Duty Form (New & Edit)
             composable(
-                route = "duty_form?dutyId={dutyId}&prefilledVehicle={prefilledVehicle}&plannedId={plannedId}",
+                route = Screen.DutyForm.route,
                 arguments = listOf(
                     navArgument("dutyId") {
                         type = NavType.LongType
@@ -299,18 +299,26 @@ fun RailLogNavHost(
                     navArgument("plannedId") {
                         type = NavType.LongType
                         defaultValue = 0L
+                    },
+                    navArgument("date") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     }
                 )
             ) { backStackEntry ->
                 val dutyId = backStackEntry.arguments?.getLong("dutyId") ?: 0L
                 val plannedId = backStackEntry.arguments?.getLong("plannedId") ?: 0L
                 val rawPrefilled = backStackEntry.arguments?.getString("prefilledVehicle")
+                val initialDate = backStackEntry.arguments?.getString("date")?.let { raw ->
+                    runCatching { java.time.LocalDate.parse(raw) }.getOrNull()
+                }
                 val prefilled = if (rawPrefilled != null) {
                     URLDecoder.decode(rawPrefilled, StandardCharsets.UTF_8.toString())
                 } else null
 
                 val vm: DutyFormViewModel = viewModel(
-                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId)
+                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate)
                 )
 
                 DutyFormScreen(
