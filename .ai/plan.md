@@ -2,9 +2,9 @@
 
 Autor: Claude (planista/architekt w Claude Code)
 Data: 2026-12-01
-Wersja planu: 4 (v4: przycisk „Uzupełnij km w starych służbach" w 2.8; 2026-12-02 v2: nowa ikona 1.5–1.6, kilometry odcinków 2.8–2.10; v3: nowy Etap 5 — ekran „O aplikacji" ze zgłaszaniem sugestii, Dysk Google, Kalendarz, raport PDF, plan .ics z linku, ocena i aktualizacje z Google Play; dawny Etap 5 to teraz Etap 6, kontrola to Etap 7)
+Wersja planu: 5 (v5: wykonanie w Codexie, Architekt Sol, Koder Luna; v4: przycisk „Uzupełnij km w starych służbach" w 2.8; 2026-12-02 v2: nowa ikona 1.5–1.6, kilometry odcinków 2.8–2.10; v3: nowy Etap 5 — ekran „O aplikacji" ze zgłaszaniem sugestii, Dysk Google, Kalendarz, raport PDF, plan .ics z linku, ocena i aktualizacje z Google Play; dawny Etap 5 to teraz Etap 6, kontrola to Etap 7)
 Gałąź: `feature/kabina-pro` (od `feature/nivemi-o-aplikacji` = cały `main` + wpis logu + logotypy SVG NIVEMI)
-- **Tryb Kodera**: Claude Code — Opus jest architektem (zleca, sprawdza, commituje, wypycha gałąź roboczą), **koduje Sonnet** (podagent). Opus przejmuje zadanie po 2 nieudanych poprawkach Sonneta.
+- **Tryb Kodera**: Codex — **Architekt: `gpt-6.2-sol`** (zleca, sprawdza, commituje, wypycha gałąź roboczą), **Koder: `gpt-6-luna`** (podagent; jeśli nie da się go wywołać z innym modelem, tryb ręczny: właściciel otwiera drugie okno `codex -m gpt-6-luna` i pisze „wykonaj zadanie”). Architekt przejmuje zadanie po 2 nieudanych poprawkach Kodera. Oznaczenia [Opus] i [Sonnet] w zadaniach czytaj odpowiednio jako Architekt (Sol) i Koder (Luna).
 
 Przegląd aplikacji, konkurencji i roadmapa: `.ai/strategia.md`.
 
@@ -101,7 +101,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Gotowe: build zielony, przejścia w kodzie, brak twardego tła #0E1217 w jasnym motywie. Sprawdź: S.
 
 - [ ] **1.5 Nowa ikona — propozycje do wyboru** [Opus + właściciel]
-  Opus generuje 3–4 koncepcje ikony przez Antigravity CLI (zasady w globalnym `~/.claude/CLAUDE.md`), styl KABINA PRO: tło grafit (#0A0E14 → #1A212E), akcent czerwień Griffin, prosty, gruby znak czytelny przy 48 px (np. motyw toru w perspektywie, semafora, czoła lokomotywy albo litery „R" z szyn). Bez napisów na ikonie („no text"). Koncepcje zapisuje w `design/icon-propozycje/propozycja_<n>.jpg` i pokazuje właścicielowi. **Architekt zatrzymuje się tu do wyboru.** Wybór (numer + ewentualne uwagi) zapisuje w `.ai/notatki.md`.
+  Architekt generuje 3–4 koncepcje ikony (generator obrazów Codexa albo Antigravity CLI `~/.local/bin/agy`), styl KABINA PRO: tło grafit (#0A0E14 → #1A212E), akcent czerwień Griffin, prosty, gruby znak czytelny przy 48 px (np. motyw toru w perspektywie, semafora, czoła lokomotywy albo litery „R" z szyn). Bez napisów na ikonie („no text"). Koncepcje zapisuje w `design/icon-propozycje/propozycja_<n>.jpg` i pokazuje właścicielowi. **Architekt zatrzymuje się tu do wyboru.** Wybór (numer + ewentualne uwagi) zapisuje w `.ai/notatki.md`.
   Pliki: `design/icon-propozycje/*`, `.ai/notatki.md`.
   Gotowe: właściciel wybrał jedną propozycję.
 
