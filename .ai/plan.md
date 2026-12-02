@@ -73,7 +73,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `core/designsystem/Color.kt`, `Theme.kt`, `Type.kt`, nowe `ExtendedColors.kt`, `Shape.kt`, `Motion.kt`; test zrzutu `DesignSystemScreenshotTest.kt` (paleta + AlertDialog + DatePicker w obu motywach).
   Gotowe: zrzuty dialogu i DatePickera bez fioletowego odcienia. Sprawdź: S+Z.
 
-- [ ] **1.2 Komponenty premium** [Sonnet]
+- [x] **1.2 Komponenty premium** [Sonnet]
   Rozbij `component/RailLogComponents.kt` na pliki tematyczne w `component/` (Buttons, Cards, Chips, Badges, Numbers), bez zmiany publicznych sygnatur. Nowe komponenty:
   - `HeroCard`: tło `surfaceContainerHigh`, radialna poświata `glow` z prawego górnego rogu, krawędź 1 dp gradientem (biel 12% → 0%) od góry, promień 28 dp.
   - `AnimatedCounter(value: Int|String, style)`: zmiana cyfr z animacją pionowego przewijania (`AnimatedContent` per znak, spring `snappy`). Przy pierwszym pokazaniu odlicza od 0 (do ok. 800 ms). `CockpitNumber` dostaje parametr `animated: Boolean = true`.
