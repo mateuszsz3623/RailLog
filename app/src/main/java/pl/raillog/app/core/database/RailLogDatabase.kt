@@ -52,7 +52,7 @@ abstract class RailLogDatabase : RoomDatabase() {
                             if (normSeries != series || normNumber != (number ?: "")) {
                                 db.execSQL(
                                     "UPDATE duties SET vehicleSeries = ?, vehicleNumber = ? WHERE id = ?",
-                                    arrayOf(normSeries.ifBlank { null }, normNumber.ifBlank { null }, id)
+                                    arrayOf<Any?>(normSeries.ifBlank { null }, normNumber.ifBlank { null }, id)
                                 )
                             }
                         }
