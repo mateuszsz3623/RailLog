@@ -51,7 +51,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 0 — Fundament techniczny
 
-- [ ] **0.1 Środowisko Ubuntu** [Opus]
+- [x] **0.1 Środowisko Ubuntu** [Opus]
   JDK 17 (`sudo apt install openjdk-17-jdk`, robi właściciel), Android SDK cmdline-tools w `~/Android/Sdk`, `platforms;android-35`, `platforms;android-36`, `build-tools`, `platform-tools`, licencje SDK, lokalny `local.properties` z `sdk.dir=/home/mateusz/Android/Sdk` (plik w `.gitignore`). Instrukcja dla laptopa w `.ai/notatki.md`.
   Gotowe: S przechodzi na nietkniętym kodzie. Sprawdź: `./gradlew assembleDebug testDebugUnitTest`.
   **Stan 2026-12-01 (przerwane, dokończyć w nowej sesji):** JDK 17 zainstalowany (`/usr/lib/jvm/java-17-openjdk-amd64`), cmdline-tools rozpakowane w `~/Android/Sdk/cmdline-tools/latest`. Zostało: `yes | ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --licenses`, potem `sdkmanager "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "platform-tools"`, `local.properties` → `sdk.dir=/home/mateusz/Android/Sdk` (dziś wskazuje ścieżkę z Windowsa) i build plus testy jako punkt odniesienia.
