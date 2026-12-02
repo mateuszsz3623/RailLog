@@ -2,7 +2,7 @@
 
 Autor: Claude (planista/architekt w Claude Code)
 Data: 2026-12-01
-Wersja planu: 1
+Wersja planu: 2 (2026-12-02: nowa ikona — zadania 1.5–1.6; kilometry odcinków — zadania 2.8–2.10 oraz zmiany w 0.3, 4.1–4.3, 5.2–5.4, K.2)
 Gałąź: `feature/kabina-pro` (od `feature/nivemi-o-aplikacji` = cały `main` + wpis logu + logotypy SVG NIVEMI)
 - **Tryb Kodera**: Claude Code — Opus jest architektem (zleca, sprawdza, commituje, wypycha gałąź roboczą), **koduje Sonnet** (podagent). Opus przejmuje zadanie po 2 nieudanych poprawkach Sonneta.
 
@@ -10,7 +10,7 @@ Przegląd aplikacji, konkurencji i roadmapa: `.ai/strategia.md`.
 
 ## Cel
 
-Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i polecają. Do tego potrzebne są: oprawa premium KABINA PRO (głębia, ruch, wykresy, ilustracje), domknięcie słabości z przeglądu, widżet, przypomnienia i skróty, „Rok na torach" z kolekcją i kartami do udostępniania oraz gotowość do publikacji w Google Play (po polsku).
+Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i polecają. Do tego potrzebne są: oprawa premium KABINA PRO (głębia, ruch, wykresy, ilustracje), nowa ikona, domknięcie słabości z przeglądu, opcjonalne kilometry odcinków z pamięcią tras, widżet, przypomnienia i skróty, „Rok na torach" z kolekcją i kartami do udostępniania oraz gotowość do publikacji w Google Play (po polsku).
 
 ## Decyzje
 
@@ -21,7 +21,12 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 - **Narzędzia**: najnowsze stabilne AGP z linii **8.x** (nie 9.x), `compileSdk`/`targetSdk` **36** (wymóg Play od 31.08.2026), `minSdk` 26 bez zmian.
 - **Zrzuty ekranów bez telefonu**: Roborazzi (Robolectric Native Graphics) jest narzędziem przeglądu wizualnego i źródłem zrzutów do sklepu.
 - **Wersja**: 2.3.0 → **3.0.0**, versionCode 9 → **10**.
-- Logo i ikona aplikacji bez zmian.
+- **Nowa ikona aplikacji** (logo NIVEMI w „O aplikacji" bez zmian). Najpierw 3–4 propozycje graficzne w stylu KABINA PRO do wyboru przez właściciela (1.5), potem wybrana wersja jako czysty wektor: ikona adaptacyjna z warstwą monochromatyczną, PNG dla starszych Androidów i 512 px do sklepu (1.6).
+- **Kilometry odcinków (opcjonalne)**:
+  - Jeden przełącznik w Ustawieniach „Licz kilometry", domyślnie wyłączony, zapisany w `AppPreferences`. Po wyłączeniu pola i sumy km znikają z całej aplikacji, a wpisane dane zostają w bazie.
+  - Km zapisuje się **przy odcinku**: nowe pole `DutyLeg.distanceKm: Double? = null`. Odcinki są w bazie jako JSON (`Converters`, `ignoreUnknownKeys = true`), więc **bez zmiany schematu i migracji**, a stare kopie zapasowe wczytują się bez zmian. Wartość od 0,1 do 2000, maks. 1 miejsce po przecinku. Wpis z przecinkiem albo kropką, wyświetlanie po polsku: „300 km", „312,5 km".
+  - **Pamięć tras** nie ma osobnej tabeli, tylko liczy się z historii. Klucz trasy to para stacji bez względu na kierunek (Bydgoszcz → Warszawa = Warszawa → Bydgoszcz), bez wielkości liter, polskich znaków i nadmiarowych spacji. Wartością jest km z **najnowszego** odcinka tej trasy z wpisanymi km (data służby, potem `updatedAt`). Gdy użytkownik zmieni km, zapisana służba sama staje się nową wartością pamięci.
+  - Sumy liczą się tylko z odcinków z wpisanymi km. Pokazywane są: służba/dzień (Szczegóły, karta w Historii, dzień w Kalendarzu), miesiąc (Start, Statystyki + wykres 12 miesięcy), rok i ogółem (Statystyki, Rok na torach, karty do udostępniania, kamienie milowe).
 
 ## Poza zakresem
 
@@ -92,6 +97,16 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `res/values/themes.xml`, nowy `res/values-night/themes.xml`, `AndroidManifest.xml`, `MainActivity.kt`, `RailLogNavHost.kt`, `libs.versions.toml`, `app/build.gradle.kts`.
   Gotowe: build zielony, przejścia w kodzie, brak twardego tła #0E1217 w jasnym motywie. Sprawdź: S.
 
+- [ ] **1.5 Nowa ikona — propozycje do wyboru** [Opus + właściciel]
+  Opus generuje 3–4 koncepcje ikony przez Antigravity CLI (zasady w globalnym `~/.claude/CLAUDE.md`), styl KABINA PRO: tło grafit (#0A0E14 → #1A212E), akcent czerwień Griffin, prosty, gruby znak czytelny przy 48 px (np. motyw toru w perspektywie, semafora, czoła lokomotywy albo litery „R" z szyn). Bez napisów na ikonie („no text"). Koncepcje zapisuje w `design/icon-propozycje/propozycja_<n>.jpg` i pokazuje właścicielowi. **Architekt zatrzymuje się tu do wyboru.** Wybór (numer + ewentualne uwagi) zapisuje w `.ai/notatki.md`.
+  Pliki: `design/icon-propozycje/*`, `.ai/notatki.md`.
+  Gotowe: właściciel wybrał jedną propozycję.
+
+- [ ] **1.6 Nowa ikona — wdrożenie** [Sonnet, przegląd Opus]
+  Odtwórz wybraną koncepcję (opis z `.ai/notatki.md` + plik JPG) jako **czysty wektor** z prostych kształtów: `design/raillog_icon_master.svg` (pierwszy plan w strefie bezpiecznej 66/108 dp) i `design/raillog_icon_monochrome.svg` (jeden kolor, bez tła). Podmień `res/drawable/ic_launcher_foreground.xml`, `ic_launcher_background.xml` i `ic_launcher_monochrome.xml` na VectorDrawable z tych SVG. `mipmap-anydpi-v26/ic_launcher*.xml` zostają, mają tylko wskazywać te pliki. Skrypt `design/generate_icons.py` (zaktualizuj istniejący, Pillow + `cairosvg` lub `rsvg-convert`) tworzy PNG `ic_launcher.png` i `ic_launcher_round.png` we wszystkich `mipmap-*dpi` (48/72/96/144/192 px) oraz `design/raillog_icon_512.png`. Stare pliki `taktrail_icon_*` zostaw. Splash (1.4) korzysta z `ic_launcher_foreground`, więc zmienia się sam.
+  Pliki: `design/raillog_icon_master.svg`, `design/raillog_icon_monochrome.svg`, `design/generate_icons.py`, `design/raillog_icon_512.png`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-*/ic_launcher*.png`.
+  Gotowe: build zielony, skrypt wypisuje wymiary PNG, Opus porównuje `raillog_icon_512.png` z wybraną propozycją. Sprawdź: `python3 design/generate_icons.py && ./gradlew assembleDebug`.
+
 ### Etap 2 — Ekrany i poprawki z przeglądu
 
 - [ ] **2.1 Start** [Sonnet]
@@ -129,6 +144,30 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: ekrany w `presentation/*`, `core/designsystem/*`, testy zrzutów.
   Gotowe: zrzuty bez uciętych tekstów i z wyśrodkowaną treścią. Sprawdź: S+Z.
 
+- [ ] **2.8 Kilometry — dane, pamięć tras, przełącznik** [Sonnet]
+  `DutyLeg` dostaje `val distanceKm: Double? = null` (ostatni parametr, domyślny, więc stare JSON-y i kopie zapasowe czytają się bez zmian). Nowy czysty Kotlin `domain/distance/`:
+  - `RouteKey.of(start, end): String?` — `null`, gdy brakuje którejś stacji. Normalizacja: trim, zbite spacje, małe litery, bez polskich znaków (ą→a, ł→l itd.), para posortowana (A–B = B–A).
+  - `RouteDistanceMemory.build(duties): Map<String, Double>` — dla każdego klucza km z najnowszego odcinka z `distanceKm != null` (sortowanie po dacie służby, potem `updatedAt`).
+  - `DistanceTotals`: `forDuty(duty)`, `forDay(duties, date)`, `forMonth(duties, YearMonth)`, `forYear(duties, year)`, `total(duties)` — suma tylko odcinków z km, wynik `Double`, plus liczba odcinków bez km (do podpowiedzi „x odcinków bez km").
+  - `KmFormat.parse(text): Double?` (przecinek/kropka, zakres 0,1–2000, maks. 1 miejsce po przecinku, inaczej `null`) i `KmFormat.format(km): String` („300 km", „312,5 km", tysiące ze spacją: „12 480 km").
+  Repozytorium: `observeRouteDistanceMemory(): Flow<Map<String, Double>>` (z istniejącego strumienia służb, bez nowego zapytania SQL). `AppPreferences` (z 2.6): `distanceEnabled: Boolean = false` + `Flow`. Ustawienia: nowa karta-sekcja „Służby" (ikona trasy) między „Wygląd" a „Plan służb" (układ z 2.5), w niej przełącznik „Licz kilometry" z opisem „Wpisuj km przy odcinkach — trasy zapamiętują się same". `DemoData` (0.3): dodaj km do większości odcinków demo (realne odległości, np. Warszawa Wschodnia–Kraków Główny 293, Warszawa–Poznań 305), kilka odcinków bez km.
+  Pliki: `domain/model/DutyLeg.kt`, nowe `domain/distance/*`, `domain/repository/DutyRepository.kt`, `data/repository/DutyRepositoryImpl.kt`, `core/util/AppPreferences.kt`, `presentation/settings/*`, `app/src/test/.../screenshots/DemoData.kt`, testy `RouteKeyTest.kt`, `RouteDistanceMemoryTest.kt`, `DistanceTotalsTest.kt`, `KmFormatTest.kt`, w `RestoreBackupTest` (lub nowym teście) przypadek: kopia z km → przywrócenie zachowuje km, a stara kopia bez km wczytuje się z `null`.
+  Gotowe: testy zielone (kierunek A→B = B→A, polskie znaki, najnowsza wartość wygrywa, odcinki bez km pomijane w sumie, przełom miesiąca/roku, parsowanie „312,5"/„312.5"/„abc"/„0"). Sprawdź: S.
+
+- [ ] **2.9 Kilometry — formularz** [Sonnet]
+  Gdy `distanceEnabled`, każdy odcinek w formularzu ma pole „km" (klawiatura liczbowa z przecinkiem, sufiks „km", szerokość jak pole pociągu). **Autouzupełnianie**: gdy obie stacje odcinka są wpisane, a pole km jest puste i niezmieniane ręcznie w tej sesji formularza, wpisz wartość z `RouteDistanceMemory` i pokaż pod polem małą podpowiedź „z pamięci trasy". Zmiana stacji ponawia podpowiedź tylko wtedy, gdy km nie były zmieniane ręcznie. Ręczna zmiana jest zapisywana i, jako najnowsza, staje się nową pamięcią trasy. Pod listą odcinków wiersz „Razem: 612 km" (mono, `AnimatedCounter` niepotrzebny). Błędny wpis daje błąd inline (z `validateDutyForm` z 2.2: nowy `FormError.InvalidKm(legIndex)`). Puste km jest dozwolone. „Jak ostatnio" i „Duplikuj na dziś" kopiują też km. Gdy przełącznik jest wyłączony, pole jest ukryte, a istniejące km odcinka zostają niezmienione przy zapisie (nie kasuj ich). Szkic formularza (`draftJson`) zapamiętuje km.
+  Pliki: `presentation/dutyform/*`, test `DutyFormKmTest.kt` (logika autouzupełniania: puste → z pamięci, ręczna zmiana blokuje nadpisanie, wyłączony przełącznik nie kasuje km, walidacja).
+  Gotowe: testy zielone, zrzut formularza z km (jeden z pamięci, jeden ręczny, jeden pusty). Sprawdź: S+Z.
+
+- [ ] **2.10 Kilometry — sumy na ekranach** [Sonnet]
+  Tylko gdy `distanceEnabled` (inaczej ekrany wyglądają jak dotąd):
+  - **Szczegóły**: km przy każdym odcinku i „Razem: X km" w nagłówku. Tekst „Udostępnij" (2.3) dopisuje km. **Historia**: na karcie służby chip „X km" (gdy > 0). **Kalendarz**: w panelu wybranego dnia suma km dnia, a w nagłówku miesiąca „X km w miesiącu".
+  - **Start**: kafel „Kilometry" z sumą bieżącego miesiąca (`AnimatedCounter`) obok kafli służb i nadgodzin.
+  - **Statystyki**: w liczbach okresu km (miesiąc lub rok zależnie od wybranego okresu) i „Ogółem X km". Przełącznik w `BarChart` 12 miesięcy „Godziny / Kilometry". Ranking tras dostaje kolumnę km. Gdy w okresie są odcinki bez km, drobna podpowiedź „N odcinków bez km".
+  Dane z `DistanceTotals` (2.8) w ViewModelach. Formatowanie tylko przez `KmFormat`.
+  Pliki: `presentation/detail/*`, `presentation/history/*`, `presentation/calendar/*`, `presentation/dashboard/*`, `presentation/statistics/*`, ewentualnie `StatisticsData.kt`, testy zrzutów (Start, Szczegóły, Statystyki z km — przełącznik włączony; Start z wyłączonym, bez kafla km).
+  Gotowe: zrzuty z km w obu motywach, testy zielone. Sprawdź: S+Z.
+
 ### Etap 3 — Widżet, przypomnienia, skróty
 
 - [ ] **3.1 Głębokie linki i skróty** [Sonnet]
@@ -149,17 +188,17 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 ### Etap 4 — Rok na torach i kolekcja
 
 - [ ] **4.1 Logika podsumowań** [Sonnet]
-  Czysty Kotlin w `domain/insights/`. `YearInReviewCalculator.calculate(duties, year)` → `YearInReview`: liczba służb, godziny, nadgodziny, służby nocne (dowolna część między 22:00 a 6:00, z obsługą przejścia przez północ), najdłuższa służba, najwcześniejszy start, najczęstsza seria pojazdu, liczba unikalnych pojazdów (seria+numer) i stacji, najczęstsza trasa, najbardziej pracowity miesiąc, najdłuższa seria kolejnych dni ze służbą, pierwsza służba roku. `CollectionCalculator`: dla każdej serii lista unikalnych numerów z datą pierwszego razu i liczbą służb, stacje z licznikami i datą pierwszej wizyty. `Milestones`: lista zdobytych i następnych progów (1/10/50/100/250/500 służb, 5/10/20 serii, pierwsza nocka, 1000 h). Do parsowania pojazdów użyj istniejącego `VehicleStringParser`.
+  Czysty Kotlin w `domain/insights/`. `YearInReviewCalculator.calculate(duties, year)` → `YearInReview`: liczba służb, godziny, nadgodziny, służby nocne (dowolna część między 22:00 a 6:00, z obsługą przejścia przez północ), najdłuższa służba, najwcześniejszy start, najczęstsza seria pojazdu, liczba unikalnych pojazdów (seria+numer) i stacji, najczęstsza trasa, najbardziej pracowity miesiąc, najdłuższa seria kolejnych dni ze służbą, pierwsza służba roku, **km w roku i najdłuższa trasa w km** (z `DistanceTotals`, `null`, gdy brak km). `CollectionCalculator`: dla każdej serii lista unikalnych numerów z datą pierwszego razu i liczbą służb, stacje z licznikami i datą pierwszej wizyty. `Milestones`: lista zdobytych i następnych progów (1/10/50/100/250/500 służb, 5/10/20 serii, pierwsza nocka, 1000 h, a gdy `distanceEnabled`: 1 000 / 10 000 / 50 000 / 100 000 km). Do parsowania pojazdów użyj istniejącego `VehicleStringParser`.
   Pliki: `domain/insights/*`, testy `YearInReviewCalculatorTest.kt`, `CollectionCalculatorTest.kt`.
   Gotowe: testy na przypadkach brzegowych (pusty rok, przejście przez północ, przełom roku). Sprawdź: S.
 
 - [ ] **4.2 Ekran „Rok na torach"** [Sonnet]
-  `presentation/yearreview/YearReviewScreen.kt` + ViewModel: pionowy lub poziomy pager „stories" z 6–7 pełnoekranowymi kartami: intro „Twój rok <rok> na torach", godziny i służby, nadgodziny i nocki, ulubiona seria + liczba pojazdów, stacje i trasa, rekordy (najdłuższa służba, najwcześniejszy start, seria dni), finał z podsumowaniem. Tła z gradientami `heroGradient`, wielkie `AnimatedCounter`, pasek postępu stories u góry, tap w prawo i w lewo. Wybór roku (lata z danymi). Wejście z ekranu Statystyki (karta „Rok na torach") oraz baner na Starcie w grudniu i styczniu (z ukryciem przyciskiem X, flaga w `AppPreferences` na rok).
+  `presentation/yearreview/YearReviewScreen.kt` + ViewModel: pionowy lub poziomy pager „stories" z 6–7 pełnoekranowymi kartami: intro „Twój rok <rok> na torach", godziny i służby, nadgodziny i nocki, ulubiona seria + liczba pojazdów, stacje i trasa, rekordy (najdłuższa służba, najwcześniejszy start, seria dni), **kilometry roku i najdłuższa trasa** (karta tylko gdy `distanceEnabled` i są km), finał z podsumowaniem. Tła z gradientami `heroGradient`, wielkie `AnimatedCounter`, pasek postępu stories u góry, tap w prawo i w lewo. Wybór roku (lata z danymi). Wejście z ekranu Statystyki (karta „Rok na torach") oraz baner na Starcie w grudniu i styczniu (z ukryciem przyciskiem X, flaga w `AppPreferences` na rok).
   Pliki: `presentation/yearreview/*`, `RailLogNavHost.kt`, `presentation/statistics/StatisticsScreen.kt`, `presentation/dashboard/DashboardScreen.kt`, testy zrzutów kart.
   Gotowe: zrzuty wszystkich kart z danymi demo. Sprawdź: S+Z.
 
 - [ ] **4.3 Karty do udostępnienia** [Sonnet]
-  `core/share/ShareCardRenderer.kt`: render composable do bitmapy (`rememberGraphicsLayer` + `drawWithContent { record }` → `toImageBitmap()`), zapis PNG w `cacheDir/share/`, udostępnienie przez istniejący `FileProvider` (`res/xml/file_paths.xml`, ścieżka cache, jeśli jej brak) i `ACTION_SEND` image/png. Formaty: story 1080×1920 i kwadrat 1080×1080. Każda karta ma stopkę „RailLog · dziennik maszynisty". Tylko dane zbiorcze. Przycisk „Udostępnij" na każdej karcie Roku na torach oraz „Udostępnij miesiąc" w Statystykach (karta miesiąca: godziny, służby, nadgodziny, top seria).
+  `core/share/ShareCardRenderer.kt`: render composable do bitmapy (`rememberGraphicsLayer` + `drawWithContent { record }` → `toImageBitmap()`), zapis PNG w `cacheDir/share/`, udostępnienie przez istniejący `FileProvider` (`res/xml/file_paths.xml`, ścieżka cache, jeśli jej brak) i `ACTION_SEND` image/png. Formaty: story 1080×1920 i kwadrat 1080×1080. Każda karta ma stopkę „RailLog · dziennik maszynisty". Tylko dane zbiorcze. Przycisk „Udostępnij" na każdej karcie Roku na torach oraz „Udostępnij miesiąc" w Statystykach (karta miesiąca: godziny, służby, nadgodziny, top seria, km, gdy `distanceEnabled` i są km).
   Pliki: `core/share/*`, `res/xml/file_paths.xml`, `presentation/yearreview/*`, `presentation/statistics/*`, testy zrzutów kart udostępniania.
   Gotowe: zrzuty kart w obu formatach. Sprawdź: S+Z.
 
@@ -176,24 +215,24 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Gotowe: `assembleRelease` i `bundleRelease` przechodzą (bez podpisu lokalnie to OK), testy zielone, YAML poprawny. Sprawdź: `./gradlew assembleDebug testDebugUnitTest assembleRelease bundleRelease`.
 
 - [ ] **5.2 Polityka prywatności i teksty sklepu** [Sonnet]
-  `docs/polityka-prywatnosci.md`: administrator NIVEMI, aplikacja działa offline, nie zbiera ani nie wysyła danych, nie ma reklam ani analityki, dane są tylko na urządzeniu, kopia zapasowa Androida (Google) zależy od ustawień użytkownika, powiadomienia są lokalne, eksport i udostępnianie tylko na żądanie, kontakt przez nivemi.pl, data wersji. `store/listing-pl.md`: tytuł „RailLog: dziennik maszynisty" (≤ 30 znaków), krótki opis (≤ 80), pełny opis (≤ 4000, sekcje z emoji, korzyści, funkcje, prywatność), słowa kluczowe ASO (maszynista, dziennik służb, nadgodziny, czas pracy, kolej, lokomotywa, plan służb), „Co nowego w 3.0". `store/formularze.md`: odpowiedzi do Bezpieczeństwa danych (brak zbierania i udostępniania), oceny treści (PEGI 3), kategoria Produktywność, grupa docelowa 18+, reklamy: nie.
+  `docs/polityka-prywatnosci.md`: administrator NIVEMI, aplikacja działa offline, nie zbiera ani nie wysyła danych, nie ma reklam ani analityki, dane są tylko na urządzeniu, kopia zapasowa Androida (Google) zależy od ustawień użytkownika, powiadomienia są lokalne, eksport i udostępnianie tylko na żądanie, kontakt przez nivemi.pl, data wersji. `store/listing-pl.md`: tytuł „RailLog: dziennik maszynisty" (≤ 30 znaków), krótki opis (≤ 80), pełny opis (≤ 4000, sekcje z emoji, korzyści, funkcje, prywatność), słowa kluczowe ASO (maszynista, dziennik służb, nadgodziny, czas pracy, kolej, lokomotywa, plan służb, kilometry), wśród funkcji „licznik kilometrów z pamięcią tras (opcjonalnie)", „Co nowego w 3.0". `store/formularze.md`: odpowiedzi do Bezpieczeństwa danych (brak zbierania i udostępniania), oceny treści (PEGI 3), kategoria Produktywność, grupa docelowa 18+, reklamy: nie.
   Pliki: `docs/polityka-prywatnosci.md`, `store/listing-pl.md`, `store/formularze.md`.
   Gotowe: limity znaków spełnione. Sprawdź: `python3 -c` liczące znaki tytułu i opisów (w raporcie).
 
 - [ ] **5.3 Grafika sklepu** [Sonnet, przegląd Opus]
-  `design/store/make_store_assets.py` (Pillow): bierze wybrane PNG z `app/build/outputs/roborazzi/` (ciemny motyw: Start, Formularz, Historia, Statystyki, Kalendarz, Rok na torach, Kolekcja, Widżet jeśli jest zrzut) i tworzy `store/screenshots/0N_<nazwa>.png` 1080×2340: grafitowy gradient (#0A0E14 → #1A212E) z czerwoną poświatą, u góry hasło (Inter z `app/src/main/res/font/inter_variable.ttf`, biały, 2 linie), niżej zrzut w zaokrąglonej ramce z cieniem. Hasła po polsku, krótkie (np. „Służba zapisana w 20 sekund"). `store/feature_graphic.png` 1024×500: logo + „RailLog" + „Dziennik maszynisty". `store/icon_512.png` z istniejącego mastera ikony.
+  `design/store/make_store_assets.py` (Pillow): bierze wybrane PNG z `app/build/outputs/roborazzi/` (ciemny motyw: Start, Formularz, Historia, Statystyki, Kalendarz, Rok na torach, Kolekcja, Widżet jeśli jest zrzut) i tworzy `store/screenshots/0N_<nazwa>.png` 1080×2340: grafitowy gradient (#0A0E14 → #1A212E) z czerwoną poświatą, u góry hasło (Inter z `app/src/main/res/font/inter_variable.ttf`, biały, 2 linie), niżej zrzut w zaokrąglonej ramce z cieniem. Hasła po polsku, krótkie (np. „Służba zapisana w 20 sekund"). `store/feature_graphic.png` 1024×500: logo + „RailLog" + „Dziennik maszynisty". `store/icon_512.png` z nowej ikony (`design/raillog_icon_512.png` z 1.6).
   Pliki: `design/store/make_store_assets.py`, `store/*`.
   Gotowe: pliki mają dokładne wymiary (skrypt to wypisuje), Opus akceptuje wygląd. Sprawdź: `./gradlew recordRoborazziDebug && python3 design/store/make_store_assets.py`.
 
 - [ ] **5.4 README i porządki** [Sonnet]
-  README: usuń opis „Podgląd pociągu na żywo" i akapit o kluczu PLK, dopisz nowe funkcje 3.0 (KABINA PRO, widżet, przypomnienia, skróty, Rok na torach, kolekcja, udostępnianie). Linia „**Aktualna wersja: …**" zostaje nietknięta (używa jej CI). `THIRD_PARTY.md`: dopisz nowe biblioteki z licencjami, jeśli wymagają atrybucji.
+  README: usuń opis „Podgląd pociągu na żywo" i akapit o kluczu PLK, dopisz nowe funkcje 3.0 (KABINA PRO, nowa ikona, kilometry odcinków z pamięcią tras, widżet, przypomnienia, skróty, Rok na torach, kolekcja, udostępnianie). Linia „**Aktualna wersja: …**" zostaje nietknięta (używa jej CI). `THIRD_PARTY.md`: dopisz nowe biblioteki z licencjami, jeśli wymagają atrybucji.
   Pliki: `README.md`, `THIRD_PARTY.md`.
   Gotowe: brak wzmianek o PLK (`grep -i plk README.md` pusty). Sprawdź: S.
 
 ### Etap 6 — Kontrola przed publikacją (Opus z właścicielem)
 
 - [ ] **K.1 Pełny build i przegląd** [Opus]: `./gradlew assembleDebug testDebugUnitTest lintDebug assembleRelease bundleRelease recordRoborazziDebug` + przegląd kompletu zrzutów.
-- [ ] **K.2 Test na telefonie** [właściciel]: za zgodą właściciela PR do `main` **bez scalania**, CI zbuduje podpisane APK jako artefakt. Instalacja **na istniejący RailLog 2.3.0**. Lista kontrolna: dane zostały, onboarding się nie pokazał, Start/Formularz/Historia/Statystyki/Kalendarz w obu motywach, swipe i cofanie, widżet, przypomnienie (test: plan z końcem służby za kilka minut), skróty z ikony, Rok na torach i udostępnienie karty, wersja 3.0.0 w Ustawieniach. Uwagi jako D.x.
+- [ ] **K.2 Test na telefonie** [właściciel]: za zgodą właściciela PR do `main` **bez scalania**, CI zbuduje podpisane APK jako artefakt. Instalacja **na istniejący RailLog 2.3.0**. Lista kontrolna: dane zostały, onboarding się nie pokazał, Start/Formularz/Historia/Statystyki/Kalendarz w obu motywach, swipe i cofanie, widżet, przypomnienie (test: plan z końcem służby za kilka minut), skróty z ikony, Rok na torach i udostępnienie karty, nowa ikona na ekranie głównym (też ikona tematyczna Android 13+), kilometry: włączenie w Ustawieniach, wpis trasy, ta sama trasa w drugą stronę podpowiada km, sumy dnia/miesiąca/ogółem, po wyłączeniu km znikają, a po ponownym włączeniu wracają, wersja 3.0.0 w Ustawieniach. Uwagi jako D.x.
 - [ ] **K.3 Instrukcja Google Play** [Opus → właściciel]: konto dewelopera (25 USD), utworzenie aplikacji `pl.raillog.app`, Play App Signing z obecnym keystore jako kluczem przesyłania, test zamknięty (≥ 12 testerów przez 14 dni, maszyniści jako beta), listing i grafiki z `store/`, formularze z `store/formularze.md`, URL polityki prywatności, wysłanie AAB z artefaktu CI. Scalenie do `main` po słowie „scal".
 
 ## Drobne zmiany po drodze
