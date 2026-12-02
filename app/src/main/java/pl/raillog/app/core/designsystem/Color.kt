@@ -30,6 +30,9 @@ val LightSignalGreenBorder = Color(0xFF6EE7B7)
 val CarbonDarkBackground = Color(0xFF0A0E14)
 val CarbonDarkSurface = Color(0xFF131822)
 val CarbonDarkSurfaceElevated = Color(0xFF1A212E)
+val CarbonDarkSurfaceContainer = Color(0xFF171E29)
+val CarbonDarkSurfaceContainerHigh = Color(0xFF202938)
+val CarbonDarkSurfaceContainerHighest = Color(0xFF252D3B)
 val CarbonDarkBorder = Color(0xFF263242)
 val CarbonDarkBorderSubtle = Color(0xFF1D2633)
 val CarbonDarkTextPrimary = Color(0xFFF8FAFC)
@@ -40,8 +43,15 @@ val CarbonDarkTextTertiary = Color(0xFF64748B)
 val TechnicalLightBackground = Color(0xFFF1F5F9)        // Distinct Slate 100 canvas
 val TechnicalLightSurface = Color(0xFFFFFFFF)           // Pure White cards
 val TechnicalLightSurfaceElevated = Color(0xFFFFFFFF)   // Elevated White
+val TechnicalLightSurfaceContainer = Color(0xFFF8FAFC)
+val TechnicalLightSurfaceContainerHigh = Color(0xFFF1F5F9)
+val TechnicalLightSurfaceContainerHighest = Color(0xFFE2E8F0)
 val TechnicalLightBorder = Color(0xFFCBD5E1)            // Crisp Slate 300 technical border
 val TechnicalLightBorderSubtle = Color(0xFFE2E8F0)      // Slate 200 subtle divider
 val TechnicalLightTextPrimary = Color(0xFF0F172A)       // Obsidian Slate 900
 val TechnicalLightTextSecondary = Color(0xFF334155)     // Deep Slate 700
 val TechnicalLightTextTertiary = Color(0xFF64748B)      // Slate 500
+
+// Griffin semantic roles used by Material 3 dialogs, pickers and error states.
+val GriffinError = Color(0xFFBA1A1A)
+val GriffinErrorDark = Color(0xFFFFB4AB)

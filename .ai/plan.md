@@ -68,7 +68,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 1 — Design system KABINA PRO
 
-- [ ] **1.1 Kolory, kształty, ruch** [Sonnet]
+- [x] **1.1 Kolory, kształty, ruch** [Sonnet]
   W `Color.kt`/`Theme.kt` zdefiniuj **wszystkie** role M3 w obu schematach. Dziś brakuje `surfaceContainerLowest/Low/Container/High/Highest`, `surfaceBright`, `surfaceDim`, `surfaceTint`, `inverseSurface/inverseOnSurface/inversePrimary`, `error/onError/errorContainer/onErrorContainer`, `scrim`, `tertiaryContainer/onTertiaryContainer`. Domyślne wartości M3 są fioletowe. Ciemny: stopnie grafitu między `CarbonDarkBackground` (#0A0E14) a ok. #252D3B. Jasny: stopnie slate od #FFFFFF do ok. #E2E8F0. Nowy `ExtendedColors.kt`: `RailLogExtendedColors` (success, onSuccess, warning, onWarning, glow = primary z alfą, heroGradientStart/End, chartGrid, chartOvertime), dostępny przez `RailLogTheme.extendedColors` (CompositionLocal), wartości dla dark i light. Nowy `Shape.kt`: `Shapes` M3 (extraSmall 8, small 12, medium 16, large 20, extraLarge 28) podpięty w `MaterialTheme`. Nowy `Motion.kt`: obiekt `RailLogMotion` (springi: `snappy`, `gentle`, `bouncy`; czasy 150/250/400 ms; easing emphasized). `Type.kt`: style z MonoFamily dostają `fontFeatureSettings = "tnum"`. `Theme.kt`: usuń ustawianie `window.statusBarColor`/`navigationBarColor` (przestarzałe przy edge-to-edge), zostaw `isAppearanceLight*`.
   Pliki: `core/designsystem/Color.kt`, `Theme.kt`, `Type.kt`, nowe `ExtendedColors.kt`, `Shape.kt`, `Motion.kt`; test zrzutu `DesignSystemScreenshotTest.kt` (paleta + AlertDialog + DatePicker w obu motywach).
   Gotowe: zrzuty dialogu i DatePickera bez fioletowego odcienia. Sprawdź: S+Z.
