@@ -105,7 +105,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `design/icon-propozycje/*`, `.ai/notatki.md`.
   Gotowe: właściciel wybrał jedną propozycję.
 
-- [ ] **1.6 Nowa ikona — wdrożenie** [Sonnet, przegląd Opus]
+- [x] **1.6 Nowa ikona — wdrożenie** [Sonnet, przegląd Opus]
   Odtwórz wybraną koncepcję (opis z `.ai/notatki.md` + plik JPG) jako **czysty wektor** z prostych kształtów: `design/raillog_icon_master.svg` (pierwszy plan w strefie bezpiecznej 66/108 dp) i `design/raillog_icon_monochrome.svg` (jeden kolor, bez tła). Podmień `res/drawable/ic_launcher_foreground.xml`, `ic_launcher_background.xml` i `ic_launcher_monochrome.xml` na VectorDrawable z tych SVG. `mipmap-anydpi-v26/ic_launcher*.xml` zostają, mają tylko wskazywać te pliki. Skrypt `design/generate_icons.py` (zaktualizuj istniejący, Pillow + `cairosvg` lub `rsvg-convert`) tworzy PNG `ic_launcher.png` i `ic_launcher_round.png` we wszystkich `mipmap-*dpi` (48/72/96/144/192 px) oraz `design/raillog_icon_512.png`. Stare pliki `taktrail_icon_*` zostaw. Splash (1.4) korzysta z `ic_launcher_foreground`, więc zmienia się sam.
   Pliki: `design/raillog_icon_master.svg`, `design/raillog_icon_monochrome.svg`, `design/generate_icons.py`, `design/raillog_icon_512.png`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-*/ic_launcher*.png`.
   Gotowe: build zielony, skrypt wypisuje wymiary PNG, Opus porównuje `raillog_icon_512.png` z wybraną propozycją. Sprawdź: `python3 design/generate_icons.py && ./gradlew assembleDebug`.
