@@ -191,7 +191,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 4 — Rok na torach i kolekcja
 
-- [ ] **4.1 Logika podsumowań** [Sonnet]
+- [x] **4.1 Logika podsumowań** [Sonnet]
   Czysty Kotlin w `domain/insights/`. `YearInReviewCalculator.calculate(duties, year)` → `YearInReview`: liczba służb, godziny, nadgodziny, służby nocne (dowolna część między 22:00 a 6:00, z obsługą przejścia przez północ), najdłuższa służba, najwcześniejszy start, najczęstsza seria pojazdu, liczba unikalnych pojazdów (seria+numer) i stacji, najczęstsza trasa, najbardziej pracowity miesiąc, najdłuższa seria kolejnych dni ze służbą, pierwsza służba roku, **km w roku i najdłuższa trasa w km** (z `DistanceTotals`, `null`, gdy brak km). `CollectionCalculator`: dla każdej serii lista unikalnych numerów z datą pierwszego razu i liczbą służb, stacje z licznikami i datą pierwszej wizyty. `Milestones`: lista zdobytych i następnych progów (1/10/50/100/250/500 służb, 5/10/20 serii, pierwsza nocka, 1000 h, a gdy `distanceEnabled`: 1 000 / 10 000 / 50 000 / 100 000 km). Do parsowania pojazdów użyj istniejącego `VehicleStringParser`.
   Pliki: `domain/insights/*`, testy `YearInReviewCalculatorTest.kt`, `CollectionCalculatorTest.kt`.
   Gotowe: testy na przypadkach brzegowych (pusty rok, przejście przez północ, przełom roku). Sprawdź: S.
