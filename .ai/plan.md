@@ -147,7 +147,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: ekrany w `presentation/*`, `core/designsystem/*`, testy zrzutów.
   Gotowe: zrzuty bez uciętych tekstów i z wyśrodkowaną treścią. Sprawdź: S+Z.
 
-- [ ] **2.8 Kilometry — dane, pamięć tras, przełącznik** [Sonnet]
+- [x] **2.8 Kilometry — dane, pamięć tras, przełącznik** [Sonnet]
   `DutyLeg` dostaje `val distanceKm: Double? = null` (ostatni parametr, domyślny, więc stare JSON-y i kopie zapasowe czytają się bez zmian). Nowy czysty Kotlin `domain/distance/`:
   - `RouteKey.of(start, end): String?` — `null`, gdy brakuje którejś stacji. Normalizacja: trim, zbite spacje, małe litery, bez polskich znaków (ą→a, ł→l itd.), para posortowana (A–B = B–A).
   - `RouteDistanceMemory.build(duties): Map<String, Double>` — dla każdego klucza km z najnowszego odcinka z `distanceKm != null` (sortowanie po dacie służby, potem `updatedAt`).

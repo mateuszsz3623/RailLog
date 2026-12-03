@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.raillog.app.core.util.IcsParser
+import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.distance.BackfillResult
 import pl.raillog.app.domain.repository.AutoBackupInfo
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
@@ -27,14 +29,60 @@ sealed class SettingsEvent {
     data class ShareContent(val content: String, val mimeType: String, val filename: String) : SettingsEvent()
     data class SaveToFile(val content: String, val filename: String) : SettingsEvent()
     data class ShowMessage(val message: String) : SettingsEvent()
+    data class ShowSnackbar(val message: String) : SettingsEvent()
 }
 
 data class PlanInfo(val count: Int, val from: LocalDate, val to: LocalDate)
 
 class SettingsViewModel(
     private val repository: DutyRepository,
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    private val appPreferences: AppPreferences
 ) : ViewModel() {
+
+    val distanceEnabled = appPreferences.distanceEnabledFlow
+    private val _backfillPreview = MutableStateFlow<BackfillResult?>(null)
+    val backfillPreview: StateFlow<BackfillResult?> = _backfillPreview.asStateFlow()
+
+    fun setDistanceEnabled(enabled: Boolean) { appPreferences.distanceEnabled = enabled }
+
+    fun previewDistanceBackfill() {
+        viewModelScope.launch {
+            try {
+                val preview = repository.previewDistanceBackfill()
+                if (preview.updatedLegCount == 0) {
+                    _events.emit(SettingsEvent.ShowSnackbar("Brak odcinków do uzupełnienia"))
+                } else _backfillPreview.value = preview
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(SettingsEvent.ShowSnackbar("Błąd odczytu służb: ${e.localizedMessage}"))
+            }
+        }
+    }
+
+    fun dismissDistanceBackfillPreview() { _backfillPreview.value = null }
+
+    fun confirmDistanceBackfill() {
+        if (_isProcessing.value) return
+        _isProcessing.value = true
+        viewModelScope.launch {
+            try {
+                val result = repository.backfillDistances()
+                val message = if (result.updatedLegCount == 0) "Brak odcinków do uzupełnienia"
+                else "Uzupełniono ${result.updatedLegCount} odcinków"
+                _events.emit(SettingsEvent.ShowSnackbar(message))
+                _backfillPreview.value = null
+                refreshAutoBackup()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(SettingsEvent.ShowSnackbar("Błąd uzupełniania km: ${e.localizedMessage}"))
+            } finally {
+                _isProcessing.value = false
+            }
+        }
+    }
 
     private val _events = MutableSharedFlow<SettingsEvent>()
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
@@ -221,11 +269,12 @@ class SettingsViewModel(
 
     class Factory(
         private val repository: DutyRepository,
-        private val planRepository: PlanRepository
+        private val planRepository: PlanRepository,
+        private val appPreferences: AppPreferences
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, planRepository) as T
+            return SettingsViewModel(repository, planRepository, appPreferences) as T
         }
     }
 }

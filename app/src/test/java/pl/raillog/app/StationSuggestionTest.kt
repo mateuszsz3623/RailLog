@@ -58,6 +58,7 @@ private class StationSuggestionFakeDao(private val duties: List<DutyEntity>) : D
     override suspend fun insertDutyIfAbsent(duty: DutyEntity) = -1L
     override suspend fun insertAll(duties: List<DutyEntity>) = Unit
     override suspend fun updateDuty(duty: DutyEntity) = Unit
+    override suspend fun updateDutyLegsIfUnchanged(id: Long, updatedAt: Long, newLegs: List<pl.raillog.app.domain.model.DutyLeg>) = 0
     override suspend fun deleteDuty(duty: DutyEntity) = Unit
     override suspend fun deleteDutyById(id: Long) = Unit
     override suspend fun deleteAllDuties() = Unit

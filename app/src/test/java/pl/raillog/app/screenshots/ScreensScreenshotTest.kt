@@ -133,7 +133,7 @@ class ScreensScreenshotTest {
             .get(StatisticsViewModel::class.java)
         calendarViewModel = ViewModelProvider(owner, CalendarViewModel.Factory(dutyRepository, planRepository))
             .get(CalendarViewModel::class.java)
-        settingsViewModel = ViewModelProvider(owner, SettingsViewModel.Factory(dutyRepository, planRepository))
+        settingsViewModel = ViewModelProvider(owner, SettingsViewModel.Factory(dutyRepository, planRepository, pl.raillog.app.core.util.AppPreferences(owner)))
             .get(SettingsViewModel::class.java)
 
         composeRule.setContent {

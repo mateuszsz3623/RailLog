@@ -17,37 +17,37 @@ object DemoData {
     private val routes = listOf(
         Route(
             "EU07", "055", listOf(
-                DutyLeg("Warszawa Wschodnia", "Poznań Główny", "IC 4112", "EU07", "055"),
-                DutyLeg("Poznań Główny", "Wrocław Główny", "IC 4610", "EU07", "055")
+                DutyLeg("Warszawa Wschodnia", "Poznań Główny", "IC 4112", "EU07", "055", 305.0),
+                DutyLeg("Poznań Główny", "Wrocław Główny", "IC 4610", "EU07", "055", 183.0)
             )
         ),
         Route(
             "EP09", "013", listOf(
-                DutyLeg("Kraków Główny", "Katowice", "IC 4304", "EP09", "013"),
+                DutyLeg("Kraków Główny", "Katowice", "IC 4304", "EP09", "013", 78.0),
                 DutyLeg("Katowice", "Wrocław Główny", "IC 4612", "EP09", "013")
             )
         ),
         // EU160 is the Griffin series.
         Route(
             "EU160", "004", listOf(
-                DutyLeg("Gdynia Główna", "Warszawa Wschodnia", "IC 4510", "EU160", "004")
+                DutyLeg("Gdynia Główna", "Warszawa Wschodnia", "IC 4510", "EU160", "004", 347.0)
             )
         ),
         Route(
             "ET22", "204", listOf(
-                DutyLeg("Wrocław Główny", "Łódź Fabryczna", "TLK 6314", "ET22", "204"),
-                DutyLeg("Łódź Fabryczna", "Warszawa Wschodnia", "TLK 1316", "ET22", "204")
+                DutyLeg("Wrocław Główny", "Łódź Fabryczna", "TLK 6314", "ET22", "204", 214.0),
+                DutyLeg("Łódź Fabryczna", "Warszawa Wschodnia", "TLK 1316", "ET22", "204", 133.0)
             )
         ),
         Route(
             "EP07", "134", listOf(
-                DutyLeg("Poznań Główny", "Gdynia Główna", "TLK 3512", "EP07", "134")
+                DutyLeg("Poznań Główny", "Gdynia Główna", "TLK 3512", "EP07", "134", 308.0)
             )
         ),
         Route(
             "SM42", "332", listOf(
-                DutyLeg("Katowice", "Kraków Główny", "IC 4308", "SM42", "332"),
-                DutyLeg("Kraków Główny", "Warszawa Wschodnia", "IC 4106", "SM42", "332")
+                DutyLeg("Katowice", "Kraków Główny", "IC 4308", "SM42", "332", 78.0),
+                DutyLeg("Kraków Główny", "Warszawa Wschodnia", "IC 4106", "SM42", "332", 293.0)
             )
         )
     )

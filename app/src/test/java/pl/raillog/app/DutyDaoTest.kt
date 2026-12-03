@@ -15,7 +15,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import pl.raillog.app.core.database.RailLogDatabase
 import pl.raillog.app.core.database.dao.DutyDao
+import pl.raillog.app.core.database.dao.DutyLegsUpdate
 import pl.raillog.app.core.database.entity.DutyEntity
+import pl.raillog.app.domain.model.DutyLeg
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -92,5 +94,17 @@ class DutyDaoTest {
 
         assertNull(dao.getDutyByIdDirect(first))
         assertNotNull(dao.getDutyByIdDirect(second))
+    }
+
+    @Test
+    fun transactionUpdatesLegsThroughJsonConverterAndRejectsChangedSnapshot() = runBlocking {
+        val originalLeg = DutyLeg(startStation = "A", endStation = "B", trainNumber = "IC 1")
+        val id = dao.insertDuty(duty(LocalDate.of(2026, 4, 1)).copy(legs = listOf(originalLeg)))
+        val updatedAt = dao.getDutyByIdDirect(id)!!.updatedAt
+        val updatedLeg = originalLeg.copy(distanceKm = 44.0)
+
+        assertEquals(listOf(id), dao.updateDuties(listOf(DutyLegsUpdate(id, updatedAt, listOf(originalLeg), listOf(updatedLeg)))))
+        assertEquals(44.0, dao.getDutyByIdDirect(id)!!.legs.single().distanceKm!!, 0.0)
+        assertEquals(emptyList<Long>(), dao.updateDuties(listOf(DutyLegsUpdate(id, updatedAt, listOf(originalLeg), listOf(originalLeg)))))
     }
 }

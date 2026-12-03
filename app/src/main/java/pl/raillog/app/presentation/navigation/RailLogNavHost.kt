@@ -336,7 +336,7 @@ fun RailLogNavHost(
 
             // Settings
             composable(Screen.Settings.route) {
-                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository))
+                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository, preferences))
                 SettingsScreen(
                     viewModel = vm,
                     themeMode = themeMode,

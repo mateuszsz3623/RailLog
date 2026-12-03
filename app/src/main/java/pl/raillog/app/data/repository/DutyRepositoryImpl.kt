@@ -7,12 +7,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.raillog.app.core.database.dao.DutyDao
+import pl.raillog.app.core.database.dao.DutyLegsUpdate
 import pl.raillog.app.core.database.entity.DutyEntity
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.core.util.BackupManager
 import pl.raillog.app.core.util.CsvExporter
 import pl.raillog.app.core.util.VehicleStringParser
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.BackfillResult
+import pl.raillog.app.domain.distance.DistanceBackfill
+import pl.raillog.app.domain.distance.RouteDistanceMemory
 import pl.raillog.app.domain.model.DutyFilter
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.MonthStatItem
@@ -41,6 +45,48 @@ class DutyRepositoryImpl(
 
     override fun getAllDuties(): Flow<List<Duty>> {
         return dutyDao.getAllDuties().map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun observeRouteDistanceMemory(): Flow<Map<String, Double>> =
+        getAllDuties().map(RouteDistanceMemory::build)
+
+    override suspend fun previewDistanceBackfill(): BackfillResult {
+        val duties = dutyDao.getAllDutiesSnapshot().map { it.toDomain() }
+        return DistanceBackfill.plan(duties, RouteDistanceMemory.build(duties))
+    }
+
+    override suspend fun backfillDistances(): BackfillResult {
+        val current = dutyDao.getAllDutiesSnapshot()
+        val duties = current.map { it.toDomain() }
+        val dutiesById = duties.associateBy { it.id }
+        val currentById = current.associateBy { it.id }
+        val planned = DistanceBackfill.plan(duties, RouteDistanceMemory.build(duties))
+        if (planned.duties.isEmpty()) return planned
+
+        withContext(Dispatchers.IO) {
+            autoBackupStore.save(BackupManager.createBackupJson(current))
+        }
+        val changes = planned.duties.mapNotNull { changed ->
+            val original = currentById[changed.id] ?: return@mapNotNull null
+            val newLegs = if (original.legs.isEmpty()) {
+                changed.legs
+            } else {
+                original.legs.mapIndexed { index, leg ->
+                    leg.copy(distanceKm = changed.legs[index].distanceKm)
+                }
+            }
+            DutyLegsUpdate(original.id, original.updatedAt, original.legs, newLegs)
+        }
+        val updatedIds = dutyDao.updateDuties(changes).toSet()
+        val applied = planned.duties.filter { it.id in updatedIds }
+        return BackfillResult(
+            duties = applied,
+            updatedLegCount = applied.sumOf { changed ->
+                val old = dutiesById.getValue(changed.id).legs
+                changed.legs.zip(old).count { (new, before) -> before.distanceKm == null && new.distanceKm != null }
+            },
+            updatedDutyCount = applied.size
+        )
     }
 
     override fun getFilteredDuties(filter: DutyFilter): Flow<List<Duty>> {

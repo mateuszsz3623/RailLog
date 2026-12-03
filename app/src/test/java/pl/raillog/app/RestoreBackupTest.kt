@@ -14,6 +14,7 @@ import pl.raillog.app.core.database.dao.DutyDao
 import pl.raillog.app.core.database.dao.RecentVehicleTuple
 import pl.raillog.app.core.database.dao.VehicleCountTuple
 import pl.raillog.app.core.database.entity.DutyEntity
+import pl.raillog.app.domain.model.DutyLeg
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.core.util.BackupManager
 import pl.raillog.app.data.repository.DutyRepositoryImpl
@@ -40,6 +41,12 @@ private class FakeDutyDao(initial: List<DutyEntity>) : DutyDao {
     }
     override suspend fun updateDuty(duty: DutyEntity) {
         data = data.map { if (it.id == duty.id) duty else it }
+    }
+    override suspend fun updateDutyLegsIfUnchanged(id: Long, updatedAt: Long, newLegs: List<pl.raillog.app.domain.model.DutyLeg>): Int {
+        val current = data.firstOrNull { it.id == id } ?: return 0
+        if (current.updatedAt != updatedAt) return 0
+        data = data.map { if (it.id == id) it.copy(legs = newLegs) else it }
+        return 1
     }
     override suspend fun deleteDuty(duty: DutyEntity) {
         data = data.filter { it.id != duty.id }
@@ -73,6 +80,50 @@ class RestoreBackupTest {
     )
 
     private fun backupDir() = java.io.File(tmp.root, "auto")
+
+    @Test
+    fun distanceBackfillHandlesLegacyRouteSegmentsAndPreservesCurrentBackup() = runBlocking {
+        val source = DutyEntity(id = 1, date = LocalDate.of(2026, 1, 1), legs = listOf(DutyLeg("A", "B", distanceKm = 44.0)))
+        val legacy = DutyEntity(id = 2, date = LocalDate.of(2026, 1, 2), routeSegments = listOf("B", "A"))
+        val rawLeg = DutyLeg("A", "B", "IC 2", "eu07", " 055 ")
+        val regular = DutyEntity(id = 3, date = LocalDate.of(2026, 1, 2), legs = listOf(rawLeg))
+        val initial = listOf(source, legacy, regular)
+        val dao = FakeDutyDao(initial)
+        val store = AutoBackupStore(backupDir())
+        val repo = DutyRepositoryImpl(dao, store)
+
+        val result = repo.backfillDistances()
+
+        assertEquals(2, result.updatedLegCount)
+        assertEquals(2, result.updatedDutyCount)
+        assertEquals(44.0, dao.data.first { it.id == 2L }.legs.single().distanceKm!!, 0.0)
+        assertEquals(rawLeg.copy(distanceKm = 44.0), dao.data.first { it.id == 3L }.legs.single())
+        assertEquals(initial, BackupManager.parseBackupJson(store.latest()!!.readText()).getOrThrow().duties)
+    }
+
+    @Test
+    fun backupRoundTripKeepsDistancesAndOldBackupDefaultsThemToNull() {
+        val withDistance = DutyEntity(id = 9, date = LocalDate.of(2026, 2, 1), legs = listOf(DutyLeg("A", "B", distanceKm = 123.5)))
+        assertEquals(123.5, BackupManager.parseBackupJson(BackupManager.createBackupJson(listOf(withDistance)))
+            .getOrThrow().duties.single().legs.single().distanceKm!!, 0.0)
+
+        val oldJson = """{"dutiesCount":1,"duties":[{"id":9,"date":"2026-02-01","legs":[{"startStation":"A","endStation":"B","trainNumber":"IC 1"}]}]}"""
+        assertNull(BackupManager.parseBackupJson(oldJson).getOrThrow().duties.single().legs.single().distanceKm)
+    }
+
+    @Test
+    fun failedBackfillBackupLeavesDutiesUntouched() = runBlocking {
+        val source = DutyEntity(id = 1, date = LocalDate.of(2026, 1, 1), legs = listOf(DutyLeg("A", "B", distanceKm = 44.0)))
+        val candidate = DutyEntity(id = 2, date = LocalDate.of(2026, 1, 2), legs = listOf(DutyLeg("B", "A")))
+        val initial = listOf(source, candidate)
+        val dao = FakeDutyDao(initial)
+        val notADir = tmp.newFile("backup-target-file")
+        val repo = DutyRepositoryImpl(dao, AutoBackupStore(notADir))
+
+        runCatching { repo.backfillDistances() }
+
+        assertEquals(initial, dao.data)
+    }
 
     @Test
     fun invalidJsonLeavesDataAndCreatesNoAutoBackup() = runBlocking {

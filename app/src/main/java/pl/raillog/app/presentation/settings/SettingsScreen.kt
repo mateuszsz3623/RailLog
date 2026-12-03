@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Security
@@ -50,7 +52,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,17 +109,20 @@ fun SettingsScreen(
 
     val autoBackupInfo by viewModel.autoBackupInfo.collectAsState()
     val planInfo by viewModel.planInfo.collectAsState()
+    val distanceEnabled by viewModel.distanceEnabled.collectAsState()
+    val backfillPreview by viewModel.backfillPreview.collectAsState()
 
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showUndoDialog by remember { mutableStateOf(false) }
     var showClearPlanDialog by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val settingsListState = rememberLazyListState()
 
     LaunchedEffect(focusPlanSection) {
         if (focusPlanSection) {
-            settingsListState.animateScrollToItem(1)
+            settingsListState.animateScrollToItem(2)
             onPlanSectionFocused()
         }
     }
@@ -209,11 +218,13 @@ fun SettingsScreen(
                 is SettingsEvent.ShowMessage -> {
                     Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
                 }
+                is SettingsEvent.ShowSnackbar -> snackbarHostState.showSnackbar(event.message)
             }
         }
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -279,6 +290,37 @@ fun SettingsScreen(
                             selected = themeMode == AppThemeMode.SYSTEM,
                             onClick = { onThemeModeChanged(AppThemeMode.SYSTEM) }
                         )
+                    }
+                }
+            }
+
+            // Section: LICZENIE KILOMETRÓW
+            item {
+                FormSectionHeader(title = "SŁUŻBY")
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().toggleable(
+                                value = distanceEnabled,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setDistanceEnabled
+                            )
+                        ) {
+                            TonalSectionIcon(Icons.Default.Route)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Licz kilometry", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                Text("Wpisuj km przy odcinkach — trasy zapamiętują się same", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = distanceEnabled, onCheckedChange = null)
+                        }
+                        if (distanceEnabled) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(onClick = viewModel::previewDistanceBackfill, enabled = !isProcessing, modifier = Modifier.fillMaxWidth()) {
+                                Text("Uzupełnij km w starych służbach")
+                            }
+                        }
                     }
                 }
             }
@@ -631,6 +673,20 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLicensesDialog = false }) { Text("ZAMKNIJ") }
+            }
+        )
+    }
+
+    backfillPreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDistanceBackfillPreview,
+            title = { Text("Uzupełnić zapisane km?", fontWeight = FontWeight.Bold) },
+            text = { Text("Uzupełnię km w ${preview.updatedLegCount} odcinkach (${preview.updatedDutyCount} służb) na podstawie zapamiętanych tras. Wpisanych km nie zmienię.") },
+            confirmButton = {
+                Button(onClick = viewModel::confirmDistanceBackfill, enabled = !isProcessing) { Text("Uzupełnij") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDistanceBackfillPreview) { Text("Anuluj") }
             }
         )
     }
