@@ -274,7 +274,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `docs/polityka-prywatnosci.md`, `store/listing-pl.md`, `store/formularze.md`.
   Gotowe: limity znaków spełnione. Sprawdź: `python3 -c` liczące znaki tytułu i opisów (w raporcie).
 
-- [ ] **6.3 Grafika sklepu** [Sonnet, przegląd Opus]
+- [x] **6.3 Grafika sklepu** [Sonnet, przegląd Opus]
   `design/store/make_store_assets.py` (Pillow): bierze wybrane PNG z `app/build/outputs/roborazzi/` (ciemny motyw: Start, Formularz, Historia, Statystyki, Kalendarz, Rok na torach, Kolekcja, Widżet jeśli jest zrzut) i tworzy `store/screenshots/0N_<nazwa>.png` 1080×2340: grafitowy gradient (#0A0E14 → #1A212E) z czerwoną poświatą, u góry hasło (Inter z `app/src/main/res/font/inter_variable.ttf`, biały, 2 linie), niżej zrzut w zaokrąglonej ramce z cieniem. Hasła po polsku, krótkie (np. „Służba zapisana w 20 sekund"). `store/feature_graphic.png` 1024×500: logo + „RailLog" + „Dziennik maszynisty". `store/icon_512.png` z nowej ikony (`design/raillog_icon_512.png` z 1.6).
   Pliki: `design/store/make_store_assets.py`, `store/*`.
   Gotowe: pliki mają dokładne wymiary (skrypt to wypisuje), Opus akceptuje wygląd. Sprawdź: `./gradlew recordRoborazziDebug && python3 design/store/make_store_assets.py`.
