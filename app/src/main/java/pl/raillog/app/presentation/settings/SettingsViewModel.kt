@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter
 
 sealed class SettingsEvent {
     data class ShareContent(val content: String, val mimeType: String, val filename: String) : SettingsEvent()
+    data class ShareBackupToDrive(val content: String, val filename: String) : SettingsEvent()
     data class SaveToFile(val content: String, val filename: String) : SettingsEvent()
     data class ShowMessage(val message: String) : SettingsEvent()
     data class ShowSnackbar(val message: String) : SettingsEvent()
@@ -236,6 +237,22 @@ class SettingsViewModel(
                 throw e
             } catch (e: Exception) {
                 _events.emit(SettingsEvent.ShowMessage("Błąd eksportu JSON: ${e.localizedMessage}"))
+            } finally {
+                _isProcessing.value = false
+            }
+        }
+    }
+
+    fun shareBackupToDrive() {
+        viewModelScope.launch {
+            _isProcessing.value = true
+            try {
+                val json = repository.exportBackupJson()
+                _events.emit(SettingsEvent.ShareBackupToDrive(json, backupFileName(LocalDate.now())))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(SettingsEvent.ShowMessage("Błąd tworzenia kopii: ${e.localizedMessage}"))
             } finally {
                 _isProcessing.value = false
             }

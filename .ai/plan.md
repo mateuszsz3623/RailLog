@@ -226,7 +226,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `res/drawable/ic_nivemi_logo_on_*.xml`, nowe `presentation/about/*`, `presentation/settings/SettingsScreen.kt`, `RailLogNavHost.kt`, `Screen.kt`, `core/util/AppLinks.kt`, test `FeedbackMailTest.kt`, testy zrzutów ekranu O aplikacji i arkusza.
   Gotowe: test zielony, zrzuty w obu motywach z miętową kropką w logo. Sprawdź: S+Z.
 
-- [ ] **5.2 Kopia na Dysk Google — wersja prosta** [Sonnet]
+- [x] **5.2 Kopia na Dysk Google — wersja prosta** [Sonnet]
   W Ustawieniach, w sekcji „Dane i kopie", dodaj przycisk „Wyślij kopię na Dysk Google". Tworzy plik kopii tak samo jak obecny eksport (`BackupManager.createBackupJson`) w `cacheDir/backup/raillog-kopia-RRRR-MM-DD.json`, udostępnia go przez istniejący `FileProvider` (`res/xml/file_paths.xml` ma już `cache-path`) intentem `ACTION_SEND` (`application/json`) z `setPackage("com.google.android.apps.docs")`. Gdy Dysku nie ma, użyj zwykłego wyboru aplikacji (`createChooser`). Pod przyciskiem „Przywróć z pliku" dopisz podpowiedź: „Plik możesz wybrać też z Dysku Google". Nazwa pliku z czystej funkcji (test).
   Pliki: `presentation/settings/*`, ewentualnie `core/util/BackupManager.kt`, test `BackupFileNameTest.kt`.
   Gotowe: test zielony, build zielony. Sprawdź: S.

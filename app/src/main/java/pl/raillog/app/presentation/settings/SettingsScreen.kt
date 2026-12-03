@@ -239,6 +239,35 @@ fun SettingsScreen(
                 is SettingsEvent.ShareContent -> {
                     shareContent(context, event.content, event.mimeType, event.filename)
                 }
+                is SettingsEvent.ShareBackupToDrive -> {
+                    try {
+                        val uri = withContext(Dispatchers.IO) {
+                            val backupDirectory = File(context.cacheDir, "backup").apply { mkdirs() }
+                            val file = File(backupDirectory, event.filename)
+                            val atomicFile = android.util.AtomicFile(file)
+                            val output = atomicFile.startWrite()
+                            try {
+                                output.write(event.content.toByteArray(Charsets.UTF_8))
+                                atomicFile.finishWrite(output)
+                            } catch (e: Exception) {
+                                atomicFile.failWrite(output)
+                                throw e
+                            }
+                            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                        }
+                        val intent = createBackupShareIntent(uri)
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            intent.setPackage(null)
+                            context.startActivity(Intent.createChooser(intent, "Wyślij kopię"))
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Nie udało się przygotować kopii: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
+                }
                 is SettingsEvent.ShowMessage -> {
                     Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
                 }
@@ -516,16 +545,35 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("UTWÓRZ KOPIĘ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(
-                                onClick = { restoreFilePickerLauncher.launch(arrayOf("application/json", "text/*")) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                            ) {
-                                Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("PRZYWRÓĆ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { restoreFilePickerLauncher.launch(arrayOf("application/json", "text/*")) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                ) {
+                                    Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("PRZYWRÓĆ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(
+                                    text = "Plik możesz wybrać też z Dysku Google",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
                             }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = viewModel::shareBackupToDrive,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                        ) {
+                            Icon(imageVector = Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Wyślij kopię na Dysk Google", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
@@ -877,6 +925,14 @@ private fun shareContent(context: Context, content: String, mimeType: String, fi
     } catch (e: Exception) {
         Toast.makeText(context, "Nie udało się udostępnić pliku: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
     }
+}
+
+internal fun createBackupShareIntent(uri: Uri): Intent = Intent(Intent.ACTION_SEND).apply {
+    type = "application/json"
+    putExtra(Intent.EXTRA_STREAM, uri)
+    clipData = android.content.ClipData.newRawUri("RailLog backup", uri)
+    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    setPackage("com.google.android.apps.docs")
 }
 
 

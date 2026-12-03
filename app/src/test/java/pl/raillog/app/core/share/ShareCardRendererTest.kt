@@ -2,6 +2,8 @@ package pl.raillog.app.core.share
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -11,8 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
-import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -93,9 +93,16 @@ class ShareCardRendererTest {
                 exportCase = captureCase
             }
             composeRule.waitForIdle()
-            // Robolectric may complete layout without dispatching a real draw pass.
-            // Capture the composed root so drawWithContent records the requested layer.
-            composeRule.onRoot().captureRoboImage(File(composeRule.activity.cacheDir, "share-card-test-frame.png").absolutePath)
+            composeRule.waitUntil(20_000) {
+                val decor = composeRule.activity.window.decorView
+                decor.width > 0 && decor.height > 0
+            }
+            composeRule.runOnUiThread {
+                val decor = composeRule.activity.window.decorView
+                val frame = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+                decor.draw(Canvas(frame))
+                frame.recycle()
+            }
             composeRule.waitUntil(20_000) { exportResult != null }
             val file = exportResult!!.getOrThrow()
             val bitmap = BitmapFactory.decodeFile(file.absolutePath)
