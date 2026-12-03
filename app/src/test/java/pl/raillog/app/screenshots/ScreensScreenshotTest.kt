@@ -27,6 +27,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -92,6 +93,7 @@ class ScreensScreenshotTest {
     private lateinit var statisticsViewModel: StatisticsViewModel
     private lateinit var calendarViewModel: CalendarViewModel
     private lateinit var settingsViewModel: SettingsViewModel
+    private lateinit var appPreferences: pl.raillog.app.core.util.AppPreferences
     private var screenshotDutyId: Long = 0L
     private lateinit var latestDutyRoute: String
 
@@ -119,6 +121,7 @@ class ScreensScreenshotTest {
         screenshotDutyId = savedDuties.last().id
 
         val owner = composeRule.activity
+        appPreferences = pl.raillog.app.core.util.AppPreferences(owner).also { it.distanceEnabled = false }
         dashboardViewModel = ViewModelProvider(owner, DashboardViewModel.Factory(dutyRepository, planRepository))
             .get(DashboardViewModel::class.java)
         historyViewModel = ViewModelProvider(owner, HistoryViewModel.Factory(dutyRepository))
@@ -127,13 +130,13 @@ class ScreensScreenshotTest {
             .get(DutyDetailViewModel::class.java)
         formViewModel = ViewModelProvider(
             owner,
-            DutyFormViewModel.factory(dutyRepository, planRepository)
+            DutyFormViewModel.factory(dutyRepository, planRepository, preferences = appPreferences)
         ).get(DutyFormViewModel::class.java)
         statisticsViewModel = ViewModelProvider(owner, StatisticsViewModel.Factory(dutyRepository, planRepository))
             .get(StatisticsViewModel::class.java)
         calendarViewModel = ViewModelProvider(owner, CalendarViewModel.Factory(dutyRepository, planRepository))
             .get(CalendarViewModel::class.java)
-        settingsViewModel = ViewModelProvider(owner, SettingsViewModel.Factory(dutyRepository, planRepository, pl.raillog.app.core.util.AppPreferences(owner)))
+        settingsViewModel = ViewModelProvider(owner, SettingsViewModel.Factory(dutyRepository, planRepository, appPreferences))
             .get(SettingsViewModel::class.java)
 
         composeRule.setContent {
@@ -616,7 +619,8 @@ class ScreensScreenshotTest {
                 startStation = leg.startStation,
                 endStation = leg.endStation,
                 trainNumber = leg.trainNumber,
-                vehicle = if (leg.vehicleSeries.isNullOrBlank() && leg.vehicleNumber.isNullOrBlank()) "" else leg.displayVehicle
+                vehicle = if (leg.vehicleSeries.isNullOrBlank() && leg.vehicleNumber.isNullOrBlank()) "" else leg.displayVehicle,
+                distanceKm = leg.distanceKm?.toString()?.replace('.', ',') ?: ""
             )
         }
         composeRule.onNodeWithText("Jak ostatnio").performClick()
@@ -635,6 +639,36 @@ class ScreensScreenshotTest {
         composeRule.runOnUiThread { formViewModel.copyLastDutyLegs() }
         composeRule.waitForIdle()
         assertEquals(unchanged, formViewModel.uiState.value)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
+    fun formShowsMemoryManualAndBlankKilometers() {
+        appPreferences.distanceEnabled = true
+        formViewModel.updateLeg(0, formViewModel.uiState.value.legs[0].copy(startStation = "Warszawa Wschodnia", endStation = "Poznań Główny"))
+        composeRule.waitUntil(10_000) { formViewModel.uiState.value.legs[0].distanceFromMemory }
+        formViewModel.updateLeg(0, formViewModel.uiState.value.legs[0].copy(startStation = "Szczecin", endStation = "Bydgoszcz"))
+        assertTrue(formViewModel.uiState.value.legs[0].distanceKm.isBlank())
+        formViewModel.updateLeg(0, formViewModel.uiState.value.legs[0].copy(startStation = "Warszawa Wschodnia", endStation = "Poznań Główny"))
+        composeRule.waitUntil(10_000) { formViewModel.uiState.value.legs[0].distanceFromMemory }
+        formViewModel.addLeg()
+        formViewModel.updateLeg(1, formViewModel.uiState.value.legs[1].copy(startStation = "Gdańsk", endStation = "Poznań"))
+        formViewModel.onDistanceChanged(1, "123,4")
+        formViewModel.updateLeg(1, formViewModel.uiState.value.legs[1].copy(startStation = "Łódź", endStation = "Wrocław"))
+        assertEquals("123,4", formViewModel.uiState.value.legs[1].distanceKm)
+        formViewModel.addLeg()
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.FORM, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("z pamięci trasy").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("305,0", formViewModel.uiState.value.legs[0].distanceKm)
+        assertEquals("123,4", formViewModel.uiState.value.legs[1].distanceKm)
+        assertTrue(formViewModel.uiState.value.legs[2].distanceKm.isBlank())
+        assertTrue(composeRule.onAllNodesWithText("Kilometry").fetchSemanticsNodes().isNotEmpty())
+        screenshotFile(ScreenshotScreen.FORM, dark = false, variant = "kilometry").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
+        }
     }
 
     @Test

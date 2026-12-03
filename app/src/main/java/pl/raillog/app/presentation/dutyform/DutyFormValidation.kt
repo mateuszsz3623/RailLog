@@ -1,6 +1,7 @@
 package pl.raillog.app.presentation.dutyform
 
 import pl.raillog.app.core.util.DutyTimeCalculator
+import pl.raillog.app.domain.distance.KmFormat
 
 enum class TimeField { START, END }
 
@@ -9,6 +10,7 @@ sealed interface FormError {
 
     data class InvalidTime(val field: TimeField, override val message: String) : FormError
     data class MissingTime(val field: TimeField, override val message: String) : FormError
+    data class InvalidKm(val legIndex: Int, override val message: String = "Wpisz poprawną odległość, np. 48,5 km") : FormError
     data object MissingServiceDetails : FormError {
         override val message = "Podaj stację, numer pociągu lub pojazd na co najmniej jednym odcinku"
     }
@@ -17,6 +19,9 @@ sealed interface FormError {
 /** Waliduje format godzin i minimalną zawartość służby bez efektów ubocznych. */
 fun validateDutyForm(state: DutyFormState): List<FormError> {
     val errors = mutableListOf<FormError>()
+    state.legs.forEachIndexed { index, leg ->
+        if (leg.distanceKm.isNotBlank() && KmFormat.parse(leg.distanceKm) == null) errors += FormError.InvalidKm(index)
+    }
     if (state.startTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(state.startTime) == null) {
         errors += FormError.InvalidTime(TimeField.START, "Wpisz poprawną godzinę, np. 06:15")
     }

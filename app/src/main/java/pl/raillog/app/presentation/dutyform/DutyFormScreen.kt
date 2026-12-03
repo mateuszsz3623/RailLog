@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import pl.raillog.app.core.designsystem.PantographAmber
+import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.core.util.DutyTimeCalculator
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.QuickChip
@@ -110,6 +111,7 @@ fun DutyFormScreen(
     val recentVehicles by viewModel.recentVehicles.collectAsState()
     val recentRoutes by viewModel.recentRoutes.collectAsState()
     val latestDuty by viewModel.latestDuty.collectAsState()
+    val distanceEnabled by viewModel.distanceEnabled.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var startFocused by remember { mutableStateOf(false) }
     var endFocused by remember { mutableStateOf(false) }
@@ -375,9 +377,20 @@ fun DutyFormScreen(
                             stationSuggestions = viewModel::getStationSuggestions,
                             onUpdate = { updated -> viewModel.updateLeg(index, updated) },
                             onDelete = { viewModel.removeLeg(index) },
-                            onSwap = { viewModel.swapLegStations(index) }
+                            onSwap = { viewModel.swapLegStations(index) },
+                            distanceEnabled = distanceEnabled,
+                            largeText = largeText,
+                            distanceError = formErrors.filterIsInstance<FormError.InvalidKm>().firstOrNull { it.legIndex == index }?.message,
+                            onDistanceChange = { viewModel.onDistanceChanged(index, it) }
                         )
                     }
+                }
+                if (distanceEnabled) {
+                    Text(
+                        text = "Razem: ${KmFormat.format(viewModel.totalDistanceKm()).removeSuffix(" km")} km",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
                 }
 
                 legsError?.let { message ->
@@ -743,7 +756,11 @@ private fun LegInputCard(
     stationSuggestions: (String) -> Flow<List<String>>,
     onUpdate: (LegFormState) -> Unit,
     onDelete: () -> Unit,
-    onSwap: () -> Unit
+    onSwap: () -> Unit,
+    distanceEnabled: Boolean = false,
+    largeText: Boolean = false,
+    distanceError: String? = null,
+    onDistanceChange: (String) -> Unit = {}
 ) {
     TechnicalCard(
         accentColor = MaterialTheme.colorScheme.primary,
@@ -771,6 +788,28 @@ private fun LegInputCard(
                         )
                     }
                 }
+            }
+
+            if (distanceEnabled) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = leg.distanceKm,
+                    onValueChange = onDistanceChange,
+                    label = { Text("Kilometry") },
+                    placeholder = { Text("np. 48,5") },
+                    suffix = { Text("km") },
+                    modifier = Modifier.fillMaxWidth(if (largeText) 1f else 0.45f),
+                    singleLine = true,
+                    isError = distanceError != null,
+                    supportingText = {
+                        when {
+                            distanceError != null -> Text(distanceError)
+                            leg.distanceFromMemory -> Text("z pamięci trasy")
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    colors = customTextFieldColors()
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))

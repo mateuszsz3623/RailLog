@@ -31,6 +31,9 @@ import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.model.DutyLeg
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
+import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.RouteKey
 import java.time.LocalDate
 
 @Serializable
@@ -38,7 +41,10 @@ data class LegFormState(
     val startStation: String = "",
     val endStation: String = "",
     val trainNumber: String = "",
-    val vehicle: String = ""
+    val vehicle: String = "",
+    val distanceKm: String = "",
+    val distanceFromMemory: Boolean = false,
+    val distanceEdited: Boolean = false
 )
 
 @Serializable
@@ -99,7 +105,8 @@ class DutyFormViewModel(
     private val prefilledVehicle: String? = null,
     private val plannedId: Long = 0L,
     private val initialDate: LocalDate? = null,
-    private val duplicateId: Long = 0L
+    private val duplicateId: Long = 0L,
+    private val preferences: AppPreferences? = null
 ) : ViewModel() {
 
     private val draftJson = Json { ignoreUnknownKeys = true }
@@ -139,6 +146,10 @@ class DutyFormViewModel(
 
     val recentRoutes: StateFlow<List<List<String>>> = repository.getRecentRoutes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val distanceEnabled: StateFlow<Boolean> = preferences?.distanceEnabledFlow
+        ?: MutableStateFlow(false)
+    private val routeDistances = repository.observeRouteDistanceMemory()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val latestDuty: StateFlow<Duty?> = repository.getLatestDuty()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -161,6 +172,11 @@ class DutyFormViewModel(
         } else if (restoredDraft == null && duplicateId > 0L) {
             prefillDuplicate(duplicateId)
         }
+        kotlinx.coroutines.flow.combine(_uiState, routeDistances, distanceEnabled) { _, memory, enabled ->
+            memory to enabled
+        }.onEach { (memory, enabled) ->
+            _uiState.update { current -> suggestRouteDistances(current, memory, enabled) }
+        }.launchIn(viewModelScope)
         _uiState.onEach { state ->
             if (draftEnabled) {
                 savedStateHandle[KEY_DRAFT] = draftJson.encodeToString(state)
@@ -184,7 +200,12 @@ class DutyFormViewModel(
 
     private fun combineDirty(): StateFlow<Boolean> =
         kotlinx.coroutines.flow.combine(_uiState, initialState) { current, initial ->
-            current.copy(isSaving = false, hasAttemptedSave = false) != initial.copy(isSaving = false, hasAttemptedSave = false)
+            fun comparable(state: DutyFormState) = state.copy(
+                isSaving = false,
+                hasAttemptedSave = false,
+                legs = state.legs.map { if (it.distanceFromMemory && !it.distanceEdited) it.copy(distanceKm = "", distanceFromMemory = false, distanceEdited = false) else it }
+            )
+            comparable(current) != comparable(initial)
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
@@ -245,12 +266,7 @@ class DutyFormViewModel(
                     } else {
                         ""
                     }
-                    LegFormState(
-                        startStation = leg.startStation,
-                        endStation = leg.endStation,
-                        trainNumber = leg.trainNumber,
-                        vehicle = if (legVehicle != "—") legVehicle else ""
-                    )
+                    leg.toLegFormState().copy(vehicle = if (legVehicle != "—") legVehicle else "")
                 }
             } else {
                 val legacyVeh = VehicleStringParser.format(duty.vehicleSeries, duty.vehicleNumber)
@@ -323,11 +339,31 @@ class DutyFormViewModel(
         _uiState.update { current ->
             val updated = current.legs.toMutableList()
             if (index in updated.indices) {
-                updated[index] = leg
+                val old = updated[index]
+                val stationsChanged = old.startStation != leg.startStation || old.endStation != leg.endStation
+                updated[index] = if (stationsChanged && distanceEnabled.value && !old.distanceEdited && (old.distanceFromMemory || old.distanceKm.isBlank())) {
+                    val km = RouteKey.of(leg.startStation, leg.endStation)?.let(routeDistances.value::get)
+                    leg.copy(
+                        distanceKm = km?.toString()?.replace('.', ',') ?: "",
+                        distanceFromMemory = km != null,
+                        distanceEdited = false
+                    )
+                } else leg.copy(distanceKm = old.distanceKm, distanceEdited = old.distanceEdited, distanceFromMemory = old.distanceFromMemory)
             }
             current.copy(legs = updated)
         }
     }
+
+    fun onDistanceChanged(index: Int, value: String) {
+        _uiState.update { current ->
+            val updated = current.legs.toMutableList()
+            if (index in updated.indices) updated[index] = updated[index].copy(distanceKm = value, distanceEdited = true, distanceFromMemory = false)
+            current.copy(legs = updated)
+        }
+    }
+
+    fun totalDistanceKm(state: DutyFormState = _uiState.value): Double =
+        state.legs.sumOf { KmFormat.parse(it.distanceKm) ?: 0.0 }
 
     fun removeLeg(index: Int) {
         _uiState.update { current ->
@@ -353,12 +389,8 @@ class DutyFormViewModel(
 
     fun applyRouteToFirstLeg(route: List<String>) {
         if (route.size >= 2) {
-            _uiState.update { current ->
-                val updated = current.legs.toMutableList()
-                if (updated.isNotEmpty()) {
-                    updated[0] = updated[0].copy(startStation = route[0], endStation = route[1])
-                }
-                current.copy(legs = updated)
+            _uiState.value.legs.firstOrNull()?.let { leg ->
+                updateLeg(0, leg.copy(startStation = route[0], endStation = route[1]))
             }
         }
     }
@@ -428,7 +460,9 @@ class DutyFormViewModel(
         normalizeTimes()
         _uiState.update { it.copy(hasAttemptedSave = true) }
         val current = _uiState.value
-        val validationErrors = validateDutyForm(current)
+        val validationErrors = validateDutyForm(
+            if (distanceEnabled.value) current else current.copy(legs = current.legs.map { it.copy(distanceKm = "") })
+        )
         if (validationErrors.isNotEmpty()) {
             viewModelScope.launch { _errorEvent.emit(validationErrors.first().message) }
             return
@@ -439,7 +473,7 @@ class DutyFormViewModel(
         viewModelScope.launch {
             try {
                 val domainLegs = current.legs
-                    .filter { it.startStation.isNotBlank() || it.endStation.isNotBlank() || it.trainNumber.isNotBlank() || it.vehicle.isNotBlank() }
+                    .filter { it.startStation.isNotBlank() || it.endStation.isNotBlank() || it.trainNumber.isNotBlank() || it.vehicle.isNotBlank() || KmFormat.parse(it.distanceKm) != null }
                     .map { leg ->
                         val (vSeries, vNumber) = VehicleStringParser.normalizeSeriesAndNumber(leg.vehicle, null)
                         DutyLeg(
@@ -447,7 +481,8 @@ class DutyFormViewModel(
                             endStation = leg.endStation.trim(),
                             trainNumber = leg.trainNumber.trim().uppercase(),
                             vehicleSeries = vSeries.ifBlank { null },
-                            vehicleNumber = vNumber.ifBlank { null }
+                            vehicleNumber = vNumber.ifBlank { null },
+                            distanceKm = distanceForPersistence(leg, distanceEnabled.value)
                         )
                     }
 
@@ -505,16 +540,36 @@ class DutyFormViewModel(
             prefilledVehicle: String? = null,
             plannedId: Long = 0L,
             initialDate: LocalDate? = null,
-            duplicateId: Long = 0L
+            duplicateId: Long = 0L,
+            preferences: AppPreferences? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate, duplicateId)
+                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate, duplicateId, preferences)
             }
         }
     }
 }
 
+internal fun distanceForPersistence(leg: LegFormState, distanceEnabled: Boolean): Double? =
+    if (!distanceEnabled && leg.distanceFromMemory) null else KmFormat.parse(leg.distanceKm)
+
+internal fun suggestRouteDistances(
+    state: DutyFormState,
+    memory: Map<String, Double>,
+    enabled: Boolean
+): DutyFormState {
+    if (!enabled) return state
+    val legs = state.legs.map { leg ->
+        if (leg.distanceKm.isNotBlank() || leg.distanceEdited) leg
+        else RouteKey.of(leg.startStation, leg.endStation)?.let(memory::get)?.let { km ->
+            leg.copy(distanceKm = km.toString().replace('.', ','), distanceFromMemory = true)
+        } ?: leg
+    }
+    return if (legs == state.legs) state else state.copy(legs = legs)
+}
+
+
 private fun DutyLeg.toLegFormState(): LegFormState {
     val vehicle = if (!vehicleSeries.isNullOrBlank() || !vehicleNumber.isNullOrBlank()) displayVehicle else ""
-    return LegFormState(startStation, endStation, trainNumber, vehicle)
+    return LegFormState(startStation, endStation, trainNumber, vehicle, distanceKm?.toString()?.replace('.', ',') ?: "")
 }

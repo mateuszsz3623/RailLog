@@ -404,7 +404,7 @@ fun RailLogNavHost(
                 } else null
 
                 val vm: DutyFormViewModel = viewModel(
-                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId)
+                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId, preferences)
                 )
 
                 DutyFormScreen(
