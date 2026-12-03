@@ -279,7 +279,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `design/store/make_store_assets.py`, `store/*`.
   Gotowe: pliki mają dokładne wymiary (skrypt to wypisuje), Opus akceptuje wygląd. Sprawdź: `./gradlew recordRoborazziDebug && python3 design/store/make_store_assets.py`.
 
-- [ ] **6.4 README i porządki** [Sonnet]
+- [x] **6.4 README i porządki** [Sonnet]
   README: usuń opis „Podgląd pociągu na żywo" i akapit o kluczu PLK, dopisz nowe funkcje 3.0 (KABINA PRO, nowa ikona, kilometry odcinków z pamięcią tras, kopie na Dysku Google, kalendarz, raport PDF, plan z linku, zgłaszanie sugestii, widżet, przypomnienia, skróty, Rok na torach, kolekcja, udostępnianie). Linia „**Aktualna wersja: …**" zostaje nietknięta (używa jej CI). `THIRD_PARTY.md`: dopisz nowe biblioteki z licencjami, jeśli wymagają atrybucji.
   Pliki: `README.md`, `THIRD_PARTY.md`.
   Gotowe: brak wzmianek o PLK (`grep -i plk README.md` pusty). Sprawdź: S.

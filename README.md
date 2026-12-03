@@ -8,41 +8,40 @@
 
 ---
 
-## Dla kogo
+## Funkcje wersji 3.0
 
-Dla maszynistów, którzy chcą szybko zapisać służbę po zjeździe: trasę, pociągi, pojazdy, godziny i nadgodziny — bez kont, bez logowania, bez zbędnych kliknięć.
+> Poniżej opisano funkcje wersji 3.0. Linki pobierania prowadzą do aktualnego publicznego wydania wskazanego u góry.
 
-## Co potrafi
+- **KABINA PRO i nowa ikona** — odświeżony wygląd dziennika.
+- **Dziennik służb** — zapisuj godziny, nadgodziny, notatki oraz kolejne odcinki trasy z numerami pociągów i pojazdów. Dodawaj kilometry odcinków i korzystaj z pamięci tras. Godziny możesz wpisywać skrótem, np. `600` albo `6.15`, a szkic formularza zachowuje rozpoczęty wpis.
+- **Historia i podsumowania** — wyszukuj służby i przeglądaj statystyki. „Rok na torach” pokazuje roczne podsumowanie, a kolekcja zbiera pojazdy i stacje. Twórz karty do udostępniania oraz raport PDF. Eksportuj CSV przygotowany dla polskiego Excela lub kopię JSON do przywrócenia. Przed nadpisaniem danych aplikacja tworzy kopię awaryjną.
+- **Plan i kalendarz** — importuj plan z pliku ICS lub odświeżaj go z podanego linku HTTPS. Sugestie z historii ułatwiają uzupełnianie wpisów. Kalendarz służb działa w aplikacji. Możesz też synchronizować plan lub służby z wybranym kalendarzem urządzenia.
+- **Kontakt z autorem** — wyślij sugestię z ekranu „O aplikacji”.
+- **Kopie danych** — udostępnij plik kopii JSON ręcznie lub skonfiguruj opcjonalne połączenie z Dyskiem Google.
+- **Przypomnienia, widżet i skróty** — szybciej wracaj do dziennika i najczęstszych czynności.
 
-- **Dziennik służb z odcinkami** — stacje, numery pociągów, seria i numer pojazdu na każdym odcinku, z podpowiedziami z historii.
-- **Godziny i nadgodziny** — czas liczony automatycznie (także przez północ), nadgodziny co do minuty. Godziny możesz wpisać skrótem, np. `600` albo `6.15`.
-- **Plan służb z pliku .ics** — jeśli pracodawca udostępnia plan, wczytaj go. Na ekranie Start zobaczysz najbliższą służbę, a jednym kliknięciem „Zapisz z planu" wypełnisz formularz. Plan to tylko podpowiedź — wszystko możesz zmienić.
-- **Statystyki i wymiar czasu pracy** — podsumowanie miesiąca, plan kontra wymiar z Kodeksu pracy i to, co faktycznie zapisałeś.
-- **Podgląd pociągu na żywo** — wpisz numer pociągu IC i sprawdź status, opóźnienie oraz trasę stacja po stacji (dane PKP Polskie Linie Kolejowe S.A.; odświeżanie ręczne).
-- **Kalendarz, historia i wyszukiwarka** — znajdziesz służbę po stacji, pociągu, pojeździe czy uwagach.
-- **Eksport i kopie zapasowe** — CSV pod polski Excel, kopia JSON z przywracaniem, automatyczna kopia awaryjna przed każdym nadpisaniem danych.
-- **Szkic formularza** — jeśli telefon zamknie aplikację w trakcie wpisywania, nic nie przepada.
-
-## 📲 Pobierz aktualną wersję
+## 📲 Pobierz aktualne wydanie
 
 > ### 👉 [**Pobierz RailLog-release.apk**](https://github.com/mateuszsz3623/RailLog/releases/download/latest/RailLog-release.apk)
 
-*(najnowsza wersja produkcyjna, automatycznie budowana z gałęzi `main`)*
+APK produkcyjny publikowany jest automatycznie z gałęzi `main`.
 
-Alternatywnie bezpośrednio z repo (gałąź `apk-latest`, zawsze najnowsze): [RailLog-release.apk](https://github.com/mateuszsz3623/RailLog/raw/apk-latest/RailLog-release.apk)
+Alternatywnie pobierz go z gałęzi [`apk-latest`](https://github.com/mateuszsz3623/RailLog/raw/apk-latest/RailLog-release.apk) lub z zakładki [Releases](https://github.com/mateuszsz3623/RailLog/releases).
 
 **Instalacja krok po kroku:**
 
-1. Pobierz plik (link powyżej albo z zakładki [Releases](https://github.com/mateuszsz3623/RailLog/releases)).
-2. Otwórz go i zezwól na instalację z nieznanych źródeł, gdy system o to poprosi.
-3. Zainstaluj.
-4. Aktualizacja instaluje się **ponad starą wersję** — dane zostają.
+1. Pobierz plik APK z linku powyżej albo z zakładki Releases.
+2. Otwórz plik i zezwól na instalację z nieznanych źródeł, jeśli Android o to poprosi.
+3. Zainstaluj aplikację.
+4. Aktualizacja instaluje się **ponad starą wersję** — dane zostają. Nie odinstalowuj aplikacji przed aktualizacją.
 
-Wersja diagnostyczna (do testów): [RailLog-debug.apk](https://github.com/mateuszsz3623/RailLog/releases/download/latest/RailLog-debug.apk) — osobna aplikacja „RailLog Debug", instaluje się obok.
+Wersja diagnostyczna: [RailLog-debug.apk](https://github.com/mateuszsz3623/RailLog/releases/download/latest/RailLog-debug.apk) — osobna aplikacja „RailLog Debug”, która może być zainstalowana obok RailLog.
 
 ## Prywatność
 
-Bez kont, reklam i trackerów. Dane są na telefonie; kopia zapasowa Androida może je przechować na Twoim koncie Google. Podgląd pociągów łączy się z API PLK tylko, gdy o to poprosisz.
+Wpisy i ustawienia są przechowywane lokalnie na urządzeniu. Kopia systemowa Androida może obejmować dane aplikacji, zależnie od ustawień Androida i używanej usługi. Eksporty, połączenie z Dyskiem Google, synchronizacja z kalendarzem urządzenia i pobieranie planu z linku HTTPS są opcjonalne. Instalacje z Google Play mogą korzystać z automatycznego sprawdzania dostępności aktualizacji. RailLog nie wymaga konta, nie wyświetla reklam i nie używa własnego serwera ani własnej analityki.
+
+[Polityka prywatności RailLog](https://nivemi.pl/raillog/polityka-prywatnosci/).
 
 ## Dla deweloperów
 
@@ -54,7 +53,7 @@ Kotlin, Jetpack Compose, Material 3, Room, MVVM.
 ./gradlew lintDebug
 ```
 
-Klucz API PLK podajesz lokalnie jako właściwość Gradle `RAILLOG_PLK_API_KEY` (np. w `~/.gradle/gradle.properties`), w CI jako sekret `PLK_API_KEY`. Bez klucza podgląd pociągów jest ukryty. Push na `main` buduje i publikuje APK w wydaniu „latest".
+Push na `main` uruchamia GitHub Actions, które budują aplikację i publikują APK w wydaniu „latest”.
 
 ## Autor
 
