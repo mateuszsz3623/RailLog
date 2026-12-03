@@ -107,7 +107,8 @@ fun SettingsScreen(
     themeMode: AppThemeMode,
     onThemeModeChanged: (AppThemeMode) -> Unit,
     focusPlanSection: Boolean = false,
-    onPlanSectionFocused: () -> Unit = {}
+    onPlanSectionFocused: () -> Unit = {},
+    onNavigateToAbout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isProcessing by viewModel.isProcessing.collectAsState()
@@ -139,7 +140,6 @@ fun SettingsScreen(
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showUndoDialog by remember { mutableStateOf(false) }
     var showClearPlanDialog by remember { mutableStateOf(false) }
-    var showLicensesDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val settingsListState = rememberLazyListState()
@@ -613,29 +613,11 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Bez kont, reklam i trackerów. Aplikacja działa w 100% offline — dane są tylko na Twoim telefonie; kopia zapasowa Androida może je przechować na Twoim koncie Google.",
+                            text = "Bez kont, reklam i śledzenia. Dane są na Twoim telefonie. Internet jest używany tylko w funkcjach, które sam włączysz: kopia na Dysku Google, plan z linku, aktualizacje z Google Play.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        SettingsLinkRow(
-                            icon = Icons.Default.Security,
-                            title = "Polityka prywatności",
-                            subtitle = "Jak aplikacja przechowuje i chroni dane",
-                            onClick = { openExternalUrl(context, PRIVACY_POLICY_URL) }
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Default.Star,
-                            title = "Oceń w Google Play",
-                            subtitle = "Wystaw ocenę aplikacji",
-                            onClick = { openExternalUrl(context, GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_WEB_URL) }
-                        )
-                        SettingsLinkRow(
-                            icon = Icons.Default.Code,
-                            title = "Licencje open source",
-                            subtitle = "Informacje o użytych fontach",
-                            onClick = { showLicensesDialog = true }
-                        )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -650,46 +632,15 @@ fun SettingsScreen(
                 }
             }
 
-            // Section: O APLIKACJI (branding NIVEMI)
+            // Krótki skrót do ekranu informacji o aplikacji
             item {
                 FormSectionHeader(title = "O APLIKACJI")
-                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                TechnicalCard(modifier = Modifier.fillMaxWidth(), onClick = onNavigateToAbout) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         val darkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                        TonalSectionIcon(Icons.Default.Info)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Image(
-                            painter = painterResource(
-                                id = if (darkBackground) R.drawable.ic_nivemi_logo_on_dark
-                                else R.drawable.ic_nivemi_logo_on_light
-                            ),
-                            contentDescription = "Logo NIVEMI",
-                            modifier = Modifier
-                                .width(140.dp)
-                                .height(33.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "RailLog to cyfrowy dziennik służby maszynisty — szybki, czytelny i w 100% offline. Rejestruj służby, śledź godziny i nadgodziny, przeglądaj historię i kalendarz. Twoje dane zostają na Twoim telefonie.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "Zaprojektowana i stworzona przez NIVEMI",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "nivemi.pl",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Image(painterResource(if (darkBackground) R.drawable.ic_nivemi_logo_on_dark else R.drawable.ic_nivemi_logo_on_light), "Logo NIVEMI", Modifier.width(92.dp).height(22.dp))
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Otwórz O aplikacji")
                     }
                 }
             }
@@ -700,25 +651,6 @@ fun SettingsScreen(
         }
     }
 
-    if (showLicensesDialog) {
-        AlertDialog(
-            onDismissRequest = { showLicensesDialog = false },
-            title = { Text("Licencje open source", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("RailLog zawiera fonty opublikowane na licencji SIL Open Font License 1.1.")
-                    Text("Inter\nPlik: app/src/main/res/font/inter_variable.ttf\nCopyright 2016 The Inter project authors\nhttps://github.com/rsms/inter\nLicencja: SIL Open Font License 1.1\nhttps://openfontlicense.org/\nPełna treść: https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt")
-                    Text("JetBrains Mono\nPlik: app/src/main/res/font/jetbrains_mono_variable.ttf\nCopyright 2020 JetBrains\nhttps://www.jetbrains.com/mono/\nLicencja: SIL Open Font License 1.1\nhttps://openfontlicense.org/\nPełna treść: https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/OFL.txt")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) { Text("ZAMKNIJ") }
-            }
-        )
-    }
 
     backfillPreview?.let { preview ->
         AlertDialog(
@@ -918,43 +850,6 @@ private fun TonalSectionIcon(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(imageVector, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun SettingsLinkRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TonalSectionIcon(icon)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Otwórz", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-    }
-}
-
-private fun openExternalUrl(context: Context, url: String, fallbackUrl: String? = null) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (_: Exception) {
-        if (fallbackUrl != null) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)))
-            } catch (_: Exception) {
-                Toast.makeText(context, "Nie znaleziono aplikacji do otwarcia linku", Toast.LENGTH_LONG).show()
-            }
-        } else {
-            Toast.makeText(context, "Nie znaleziono aplikacji do otwarcia linku", Toast.LENGTH_LONG).show()
         }
     }
 }

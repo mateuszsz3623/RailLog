@@ -11,6 +11,7 @@ sealed class Screen(val route: String) {
             if (year == null) "year_review" else "year_review?year=$year"
     }
     object Settings : Screen("settings")
+    object About : Screen("about")
     object Calendar : Screen("calendar") {
         const val deepLink = "raillog://calendar"
     }

@@ -213,7 +213,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 5 — O aplikacji, Dysk Google i integracje
 
-- [ ] **5.1 Ekran „O aplikacji" i zgłaszanie sugestii** [Sonnet]
+- [x] **5.1 Ekran „O aplikacji" i zgłaszanie sugestii** [Sonnet]
   **Logo**: obecne `res/drawable/ic_nivemi_logo_on_dark.xml` i `ic_nivemi_logo_on_light.xml` są stare (całe białe, bez miętowej kropki). Wygeneruj je na nowo jako VectorDrawable z `svg.nivemi.logo/nivemi-logo-poziome-ciemne-tlo.svg` i `nivemi-logo-poziome-jasne-tlo.svg` (identyczne z księgą znaku NIVEMI v1.2: mięta #6FE3C4 na ciemnym, #0F9571 na jasnym). Kolory logo zostają firmowe, to jedyny wyjątek od zasady „kolory tylko z motywu". Zachowaj proporcje z `viewBox`.
   **Ekran** `presentation/about/AboutScreen.kt` (trasa `about`, wejście z karty „O aplikacji" w Ustawieniach, która staje się krótkim wierszem z małym logo NIVEMI i strzałką). Od góry: ikona RailLog (z 1.6) + „RailLog" + „Wersja 3.0.0" (z `BuildConfig.VERSION_NAME`, mono). Pod spodem opis (dokładnie ten tekst):
   > RailLog to dziennik służby dla maszynistów. Służbę zapisujesz w kilkanaście sekund: trasę, pociągi, pojazdy, godziny i nadgodziny. Potem wszystko masz pod ręką: historię, kalendarz, statystyki i podsumowanie roku.

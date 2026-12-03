@@ -83,6 +83,7 @@ import pl.raillog.app.domain.repository.PlanRepository
 import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.core.util.shouldShowOnboarding
 import pl.raillog.app.presentation.onboarding.OnboardingScreen
+import pl.raillog.app.presentation.about.AboutScreen
 import pl.raillog.app.presentation.calendar.CalendarScreen
 import pl.raillog.app.presentation.calendar.CalendarViewModel
 import pl.raillog.app.presentation.dashboard.DashboardScreen
@@ -405,7 +406,12 @@ fun RailLogNavHost(
                     onThemeModeChanged = onThemeModeChanged,
                     focusPlanSection = focusPlanInSettings,
                     onPlanSectionFocused = { focusPlanInSettings = false }
+                    , onNavigateToAbout = { navController.navigate(Screen.About.route) }
                 )
+            }
+
+            composable(Screen.About.route) {
+                AboutScreen(onNavigateBack = { navController.popBackStack() })
             }
 
             // Calendar

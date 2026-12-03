@@ -90,6 +90,7 @@ import pl.raillog.app.presentation.history.KnowledgeType
 import pl.raillog.app.presentation.settings.SettingsScreen
 import pl.raillog.app.presentation.settings.SettingsViewModel
 import pl.raillog.app.presentation.onboarding.OnboardingScreen
+import pl.raillog.app.presentation.about.AboutScreen
 import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
@@ -251,9 +252,13 @@ class ScreensScreenshotTest {
                         ScreenshotScreen.SETTINGS -> SettingsScreen(
                             viewModel = settingsViewModel,
                             themeMode = if (capture.dark) AppThemeMode.DARK else AppThemeMode.LIGHT,
-                            onThemeModeChanged = {}
+                            onThemeModeChanged = {},
+                            onNavigateToAbout = { request = CaptureRequest(ScreenshotScreen.ABOUT, capture.dark) }
                         )
                         ScreenshotScreen.ONBOARDING -> OnboardingScreen(onSkip = {}, onImportPlan = {}, onCreateDuty = {})
+                        ScreenshotScreen.ABOUT -> key(capture.dark, capture.empty) {
+                            AboutScreen(onNavigateBack = {})
+                        }
                     }
                 }
                 }
@@ -1039,15 +1044,37 @@ class ScreensScreenshotTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("WYGLĄD").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(6)
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(8)
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Licencje open source").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("O APLIKACJI").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithContentDescription("Logo NIVEMI").performTouchInput { click(center) }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("O aplikacji").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Licencje open source").performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("SIL Open Font License 1.1", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(composeRule.onAllNodesWithText("JetBrains Mono", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun recordsAboutAndFeedbackSheetInBothThemes() {
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.ABOUT, dark) }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Zgłoś sugestię lub uwagę").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.ABOUT, dark).apply { parentFile?.mkdirs(); absolutePath })
+            composeRule.onNodeWithText("© 2026 NIVEMI").performScrollTo()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("© 2026 NIVEMI").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.ABOUT, dark, variant = "footer").apply { absolutePath })
+            composeRule.onNodeWithText("Zgłoś sugestię lub uwagę").performScrollTo()
+            composeRule.onNodeWithText("Zgłoś sugestię lub uwagę").performClick()
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Napisz e-mail").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.ABOUT, dark, variant = "feedback_sheet").apply { absolutePath })
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.ABOUT, dark, empty = true) }
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText("Napisz do nas").fetchSemanticsNodes().isEmpty()
+            }
+        }
     }
 
     @Test
@@ -1180,6 +1207,7 @@ class ScreensScreenshotTest {
         ScreenshotScreen.SETTINGS -> "WYGLĄD"
         ScreenshotScreen.ONBOARDING -> "Twój dziennik służb"
         ScreenshotScreen.YEAR_REVIEW -> "Twój rok 2025 na torach"
+        ScreenshotScreen.ABOUT -> "O aplikacji"
     }
 
     private fun screenshotFile(
@@ -1221,7 +1249,8 @@ class ScreensScreenshotTest {
         CALENDAR("calendar"),
         SETTINGS("settings"),
         ONBOARDING("onboarding"),
-        YEAR_REVIEW("year_review")
+        YEAR_REVIEW("year_review"),
+        ABOUT("about")
     }
 
     private fun yearReviewStateFor(year: Int): YearReviewUiState {
