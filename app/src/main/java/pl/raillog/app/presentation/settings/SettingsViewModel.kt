@@ -164,9 +164,11 @@ class SettingsViewModel(
             _calendarPlan.value = appPreferences.calendarPlanEnabled
             _calendarDuties.value = appPreferences.calendarDutiesEnabled
             val message = when {
-                !result.success -> "Nie udało się usunąć wydarzeń (sprawdź uprawnienia)"
-                result.syncDisabled -> "Wydarzenia usunięte, synchronizacja wyłączona"
-                else -> "Wydarzenia usunięte ze starego kalendarza; ustawienia nowego pozostają bez zmian"
+                !result.success -> "Nie udało się potwierdzić usunięcia wszystkich wydarzeń RailLog. Możesz ponowić próbę."
+                result.deletedCount == 0 && result.syncDisabled -> "W wybranym kalendarzu nie ma aktywnych wydarzeń RailLog. Synchronizacja wyłączona."
+                result.deletedCount == 0 -> "W wybranym kalendarzu nie ma aktywnych wydarzeń RailLog. Ustawienia nowego kalendarza pozostają bez zmian."
+                result.syncDisabled -> "Usunięto ${result.deletedCount} wydarzeń RailLog. Synchronizacja wyłączona."
+                else -> "Usunięto ${result.deletedCount} wydarzeń RailLog ze starego kalendarza. Ustawienia nowego pozostają bez zmian."
             }
             _events.emit(SettingsEvent.ShowMessage(message))
         } finally { _calendarRemoving.value = false }
