@@ -68,6 +68,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -304,6 +308,7 @@ fun HistoryScreen(
                                     HistoryDutyItem(
                                         duty = duty,
                                         onClick = { onNavigateToDutyDetail(duty.id) },
+                                        onDelete = { viewModel.deleteDuty(duty) },
                                         sharedTransitionScope = sharedTransitionScope,
                                         animatedVisibilityScope = animatedVisibilityScope
                                     )
@@ -453,7 +458,9 @@ private fun StationKnowledgeCard(
     TechnicalCard(
         accentColor = badgeColor,
         onClick = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().semantics {
+            stateDescription = if (expanded) "Rozwinięte" else "Zwinięte"
+        }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -584,7 +591,9 @@ private fun VehicleKnowledgeCard(
     TechnicalCard(
         accentColor = MaterialTheme.colorScheme.primary,
         onClick = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().semantics {
+            stateDescription = if (expanded) "Rozwinięte" else "Zwinięte"
+        }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -729,6 +738,7 @@ private fun MonthHeader(group: MonthGroup) {
 private fun HistoryDutyItem(
     duty: Duty,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
 ) {
@@ -738,7 +748,14 @@ private fun HistoryDutyItem(
     TechnicalCard(
         accentColor = if (duty.overtimeMinutes > 0 || duty.isWholeDutyOvertime) PantographAmber else null,
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            customActions = listOf(
+                CustomAccessibilityAction("Usuń służbę") {
+                    onDelete()
+                    true
+                }
+            )
+        }
     ) {
         Row(
             modifier = Modifier

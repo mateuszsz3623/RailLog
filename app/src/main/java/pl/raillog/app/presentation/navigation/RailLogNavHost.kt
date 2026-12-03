@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogMotion
+import pl.raillog.app.core.designsystem.contentWidth
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.repository.PlanRepository
@@ -130,7 +131,7 @@ fun RailLogNavHost(
     if (onboardingVisible == null) return
     if (onboardingVisible == true) {
         OnboardingScreen(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().contentWidth(),
             onSkip = {
                 preferences.onboardingDone = true
                 onboardingVisible = false
@@ -242,7 +243,7 @@ fun RailLogNavHost(
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
-            modifier = Modifier.padding(paddingValues),
+            modifier = Modifier.padding(paddingValues).contentWidth(),
             enterTransition = {
                 val initialRoute = initialState.destination.route
                 val targetRoute = targetState.destination.route

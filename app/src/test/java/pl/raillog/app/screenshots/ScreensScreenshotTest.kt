@@ -10,8 +10,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -134,6 +139,10 @@ class ScreensScreenshotTest {
         composeRule.setContent {
             val capture = request
             RailLogTheme(darkTheme = capture.dark) {
+                val density = LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalDensity provides Density(density.density, capture.fontScale ?: density.fontScale)
+                ) {
                 if (capture.navHost) {
                     RailLogNavHost(dutyRepository, planRepository, AppThemeMode.LIGHT) {}
                 } else Surface(
@@ -177,6 +186,7 @@ class ScreensScreenshotTest {
                         )
                         ScreenshotScreen.ONBOARDING -> OnboardingScreen(onSkip = {}, onImportPlan = {}, onCreateDuty = {})
                     }
+                }
                 }
             }
         }
@@ -258,6 +268,65 @@ class ScreensScreenshotTest {
                 parentFile?.mkdirs()
                 composeRule.onRoot().captureRoboImage(absolutePath)
             }
+        }
+    }
+
+    @Test
+    fun recordsStartAndFormAtLargeFontScale() {
+        for (screen in listOf(ScreenshotScreen.START, ScreenshotScreen.FORM)) {
+            composeRule.runOnUiThread {
+                request = CaptureRequest(screen, dark = false, fontScale = 1.3f)
+            }
+            val expected = if (screen == ScreenshotScreen.START) "DZIŚ" else "ZAPISZ SŁUŻBĘ"
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            screenshotFile(screen, dark = false, variant = "font130").apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+            if (screen == ScreenshotScreen.FORM) {
+                formViewModel.onStartTimeChanged("06:15")
+                formViewModel.onEndTimeChanged("14:30")
+                composeRule.onNodeWithTag("duty-form-list").performScrollToIndex(3)
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithContentDescription("Wybierz godzinę rozpoczęcia", useUnmergedTree = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+                assertTrue(composeRule.onAllNodesWithText("Zakończenie", substring = true).fetchSemanticsNodes().isNotEmpty())
+                assertTrue(composeRule.onAllNodesWithContentDescription("Wybierz godzinę rozpoczęcia", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+                assertTrue(composeRule.onAllNodesWithContentDescription("Wybierz godzinę zakończenia", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+                assertTrue(composeRule.onAllNodesWithText("06:15").fetchSemanticsNodes().isNotEmpty())
+                assertTrue(composeRule.onAllNodesWithText("14:30").fetchSemanticsNodes().isNotEmpty())
+                composeRule.onNodeWithText("ZAPISZ SŁUŻBĘ").assertIsDisplayed()
+                composeRule.waitForIdle()
+                screenshotFile(screen, dark = false, variant = "font130_hours").apply {
+                    parentFile?.mkdirs()
+                    composeRule.onRoot().captureRoboImage(absolutePath)
+                }
+                composeRule.onNodeWithContentDescription("Wybierz godzinę rozpoczęcia", useUnmergedTree = true).performClick()
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText("Godzina rozpoczęcia").fetchSemanticsNodes().isNotEmpty() &&
+                        composeRule.onAllNodesWithText("ZAPISZ SŁUŻBĘ").fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h480dp-xxhdpi")
+    fun recordsStartOnWideShortScreen() {
+        composeRule.runOnUiThread {
+            request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true)
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("DZIŚ", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        screenshotFile(ScreenshotScreen.START, dark = false, variant = "w800dp_h480dp").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
         }
     }
 
@@ -589,11 +658,20 @@ class ScreensScreenshotTest {
         ScreenshotScreen.ONBOARDING -> "Twój dziennik służb"
     }
 
-    private fun screenshotFile(screen: ScreenshotScreen, dark: Boolean, empty: Boolean = false): File {
+    private fun screenshotFile(
+        screen: ScreenshotScreen,
+        dark: Boolean,
+        empty: Boolean = false,
+        variant: String? = null
+    ): File {
         val workingDirectory = File(System.getProperty("user.dir"))
         val appDirectory = if (workingDirectory.name == "app") workingDirectory else File(workingDirectory, "app")
         val theme = if (dark) "dark" else "light"
-        val suffix = if (empty) "_empty" else ""
+        val suffix = when {
+            variant != null -> "_$variant"
+            empty -> "_empty"
+            else -> ""
+        }
         return File(appDirectory, "build/outputs/roborazzi/${screen.fileName}${suffix}_$theme.png")
     }
 
@@ -601,7 +679,8 @@ class ScreensScreenshotTest {
         val screen: ScreenshotScreen,
         val dark: Boolean,
         val empty: Boolean = false,
-        val navHost: Boolean = false
+        val navHost: Boolean = false,
+        val fontScale: Float? = null
     )
 
     private enum class ScreenshotScreen(val fileName: String) {

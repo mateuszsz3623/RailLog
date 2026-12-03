@@ -9,6 +9,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import pl.raillog.app.core.designsystem.PantographAmber
 import pl.raillog.app.core.util.DutyTimeCalculator
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
@@ -92,7 +96,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DutyFormScreen(
     viewModel: DutyFormViewModel,
@@ -100,6 +104,7 @@ fun DutyFormScreen(
     onSaveSuccess: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val largeText = LocalDensity.current.fontScale >= 1.2f
     val isDirty by viewModel.isDirty.collectAsState()
     val frequentSeries by viewModel.frequentSeries.collectAsState()
     val recentVehicles by viewModel.recentVehicles.collectAsState()
@@ -258,6 +263,7 @@ fun DutyFormScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("duty-form-list")
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -382,7 +388,7 @@ fun DutyFormScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 RailLogSecondaryButton(
-                    text = "+ DODAJ KOLEJNY ODCINEK",
+                    text = "DODAJ KOLEJNY ODCINEK",
                     onClick = viewModel::addLeg,
                     icon = Icons.Default.Add,
                     contentColor = MaterialTheme.colorScheme.primary,
@@ -393,15 +399,17 @@ fun DutyFormScreen(
             // Section 3: SHIFT TIMES (GODZINY SŁUŻBY)
             item {
                 FormSectionHeader(title = "GODZINY SŁUŻBY (OPCJONALNIE)")
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    maxItemsInEachRow = if (largeText) 1 else 2,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
                         value = state.startTime,
                         onValueChange = viewModel::onStartTimeChanged,
                         label = { Text("Rozpoczęcie (np. 22:00)") },
-                        modifier = Modifier.weight(1f).onFocusChanged {
+                        modifier = (if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)).onFocusChanged {
                             if (startFocused && !it.isFocused) viewModel.normalizeTimes()
                             startFocused = it.isFocused
                         },
@@ -421,7 +429,7 @@ fun DutyFormScreen(
                         value = state.endTime,
                         onValueChange = viewModel::onEndTimeChanged,
                         label = { Text("Zakończenie (np. 06:15)") },
-                        modifier = Modifier.weight(1f).onFocusChanged {
+                        modifier = (if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)).onFocusChanged {
                             if (endFocused && !it.isFocused) viewModel.normalizeTimes()
                             endFocused = it.isFocused
                         },
@@ -526,19 +534,19 @@ fun DutyFormScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
+                                    maxItemsInEachRow = if (largeText) 1 else 2,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     // Hours
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)
                                     ) {
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(-1, 0) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Remove, contentDescription = "Mniej godzin")
                                         }
@@ -554,7 +562,6 @@ fun DutyFormScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(1, 0) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Add, contentDescription = "Więcej godzin")
                                         }
@@ -563,11 +570,10 @@ fun DutyFormScreen(
                                     // Minutes
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)
                                     ) {
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(0, -1) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Remove, contentDescription = "Mniej minut")
                                         }
@@ -583,7 +589,6 @@ fun DutyFormScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(0, 1) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Add, contentDescription = "Więcej minut")
                                         }
@@ -756,8 +761,7 @@ private fun LegInputCard(
                 }
                 if (canDelete) {
                     IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(28.dp)
+                        onClick = onDelete
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,

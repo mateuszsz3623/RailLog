@@ -142,7 +142,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/onboarding/*`, `core/util/AppPreferences.kt`, `RailLogNavHost.kt`/`MainActivity.kt`, test logiki „czy pokazać".
   Gotowe: test zielony, zrzuty 3 stron. Sprawdź: S+Z.
 
-- [ ] **2.7 Dostępność i duże ekrany** [Sonnet]
+- [x] **2.7 Dostępność i duże ekrany** [Sonnet]
   Uzupełnij `contentDescription` ikon niosących znaczenie. Dekoracyjne zostają `null`, ale tylko gdy obok jest tekst. Cele dotyku ≥ 48 dp (`minimumInteractiveComponentSize`). Treść ekranów w kontenerze o maks. szerokości 640 dp, wyśrodkowanym (wspólny `Modifier.contentWidth()` w designsystem). Zrzuty kontrolne: Start i Formularz z `fontScale = 1.3` oraz Start w `w800dp-h480dp`.
   Pliki: ekrany w `presentation/*`, `core/designsystem/*`, testy zrzutów.
   Gotowe: zrzuty bez uciętych tekstów i z wyśrodkowaną treścią. Sprawdź: S+Z.

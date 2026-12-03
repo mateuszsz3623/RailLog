@@ -43,6 +43,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -124,7 +126,7 @@ fun CalendarScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (LocalConfiguration.current.screenWidthDp < 368) 0.dp else 16.dp)
         ) {
             // Month navigation header
             Row(
@@ -314,7 +316,7 @@ private fun MonthGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp),
+                            .height(48.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (date != null) {
@@ -350,8 +352,9 @@ private fun MonthGrid(
                                     else -> null
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clickable { onDateSelected(date) }
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .clickable(role = Role.Button) { onDateSelected(date) }
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
