@@ -14,6 +14,8 @@ class AppPreferences(context: Context) {
     val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
     private val _driveLastBackupAt = MutableStateFlow(preferences.getLong("drive_last_backup_at", 0L))
     val driveLastBackupAtFlow: StateFlow<Long> = _driveLastBackupAt.asStateFlow()
+    private val _planLinkSnapshot = MutableStateFlow(readPlanLinkSnapshot())
+    val planLinkSnapshotFlow: StateFlow<PlanLinkSnapshot> = _planLinkSnapshot.asStateFlow()
     var calendarId: Long
         get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getLong("calendar_id", -1L) }
         set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putLong("calendar_id", value).apply() } }
@@ -36,11 +38,87 @@ class AppPreferences(context: Context) {
         true
     }
 
+    data class PlanLinkSnapshot(val url: String, val generation: Long, val lastRefreshAt: Long, val candidateInProgress: Boolean)
+    fun planLinkSnapshot(): PlanLinkSnapshot = readPlanLinkSnapshot()
+    private fun readPlanLinkSnapshot(): PlanLinkSnapshot = synchronized(PLAN_LINK_LOCK) {
+        PlanLinkSnapshot(preferences.getString(KEY_PLAN_LINK_URL, "").orEmpty(),
+            preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L), preferences.getLong(KEY_PLAN_LAST_REFRESH_AT, 0L),
+            preferences.getBoolean(KEY_PLAN_LINK_CANDIDATE, false))
+    }
+    private fun publishPlanLinkSnapshot() { _planLinkSnapshot.value = readPlanLinkSnapshot() }
+    fun beginPlanLinkChange(): Long = synchronized(PLAN_LINK_LOCK) {
+        val next = preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) + 1L
+        preferences.edit().putLong(KEY_PLAN_LINK_GENERATION, next).putBoolean(KEY_PLAN_LINK_CANDIDATE, true).apply()
+        publishPlanLinkSnapshot()
+        next
+    }
+    fun recoverInterruptedPlanLinkChange(): Boolean = synchronized(PLAN_LINK_LOCK) {
+        if (!preferences.getBoolean(KEY_PLAN_LINK_CANDIDATE, false)) return@synchronized false
+        val next = preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) + 1L
+        preferences.edit().putLong(KEY_PLAN_LINK_GENERATION, next).putBoolean(KEY_PLAN_LINK_CANDIDATE, false).apply()
+        publishPlanLinkSnapshot()
+        true
+    }
+    fun invalidatePlanLinkRefresh(): Long = synchronized(PLAN_LINK_LOCK) {
+        val next = preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) + 1L
+        preferences.edit().putLong(KEY_PLAN_LINK_GENERATION, next).putBoolean(KEY_PLAN_LINK_CANDIDATE, false).apply()
+        publishPlanLinkSnapshot()
+        next
+    }
+    fun finishPlanLinkChange(generation: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        if (preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) != generation) return@synchronized false
+        preferences.edit().putBoolean(KEY_PLAN_LINK_CANDIDATE, false).apply()
+        publishPlanLinkSnapshot()
+        true
+    }
+    fun isCurrentPlanLinkGeneration(generation: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) == generation
+    }
+    fun isCurrentSavedPlanLink(url: String, generation: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) == generation &&
+            preferences.getString(KEY_PLAN_LINK_URL, "").orEmpty() == url &&
+            !preferences.getBoolean(KEY_PLAN_LINK_CANDIDATE, false)
+    }
+    fun isCurrentPlanLinkCandidate(generation: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) == generation &&
+            preferences.getBoolean(KEY_PLAN_LINK_CANDIDATE, false)
+    }
+    fun savePlanLinkIfCurrent(url: String, generation: Long, refreshedAt: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        if (preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) != generation) return@synchronized false
+        preferences.edit().putString(KEY_PLAN_LINK_URL, url).putLong(KEY_PLAN_LAST_REFRESH_AT, refreshedAt)
+            .putBoolean(KEY_PLAN_LINK_CANDIDATE, false).apply()
+        publishPlanLinkSnapshot()
+        true
+    }
+    fun recordPlanLinkRefreshIfCurrent(url: String, generation: Long, refreshedAt: Long): Boolean = synchronized(PLAN_LINK_LOCK) {
+        if (preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) != generation ||
+            preferences.getBoolean(KEY_PLAN_LINK_CANDIDATE, false) ||
+            preferences.getString(KEY_PLAN_LINK_URL, "").orEmpty() != url) return@synchronized false
+        preferences.edit().putLong(KEY_PLAN_LAST_REFRESH_AT, refreshedAt).apply()
+        publishPlanLinkSnapshot()
+        true
+    }
+    fun disconnectPlanLink() = synchronized(PLAN_LINK_LOCK) {
+        val next = preferences.getLong(KEY_PLAN_LINK_GENERATION, 0L) + 1L
+        preferences.edit().remove(KEY_PLAN_LINK_URL).putLong(KEY_PLAN_LINK_GENERATION, next)
+            .putLong(KEY_PLAN_LAST_REFRESH_AT, 0L).putBoolean(KEY_PLAN_LINK_CANDIDATE, false).apply()
+        publishPlanLinkSnapshot()
+    }
+
     private val driveLastBackupListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
             if (key == "drive_last_backup_at") _driveLastBackupAt.value = shared.getLong(key, 0L)
     }
 
-    init { preferences.registerOnSharedPreferenceChangeListener(driveLastBackupListener) }
+    private val planLinkListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in setOf(KEY_PLAN_LINK_URL, KEY_PLAN_LINK_GENERATION, KEY_PLAN_LAST_REFRESH_AT, KEY_PLAN_LINK_CANDIDATE)) {
+            publishPlanLinkSnapshot()
+        }
+    }
+
+    init {
+        preferences.registerOnSharedPreferenceChangeListener(driveLastBackupListener)
+        preferences.registerOnSharedPreferenceChangeListener(planLinkListener)
+    }
 
     var distanceEnabled: Boolean
         get() = preferences.getBoolean(KEY_DISTANCE_ENABLED, false)
@@ -145,6 +223,11 @@ class AppPreferences(context: Context) {
 
     companion object {
         private val CALENDAR_CONFIG_LOCK = Any()
+        private val PLAN_LINK_LOCK = Any()
+        private const val KEY_PLAN_LINK_URL = "plan_link_url"
+        private const val KEY_PLAN_LINK_GENERATION = "plan_link_generation"
+        private const val KEY_PLAN_LAST_REFRESH_AT = "plan_link_last_refresh_at"
+        private const val KEY_PLAN_LINK_CANDIDATE = "plan_link_candidate_in_progress"
         private const val KEY_DELIVERED_REMINDERS = "delivered_reminder_notifications"
         private const val MAX_REMINDER_KEYS = 50
         private const val KEY_AFTER_DUTY_REMINDER = "after_duty_reminder"

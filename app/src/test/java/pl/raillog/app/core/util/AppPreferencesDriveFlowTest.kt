@@ -39,4 +39,20 @@ class AppPreferencesDriveFlowTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(0L, settingsPreferences.driveLastBackupAtFlow.value)
     }
+
+    @Test
+    fun planLinkStateFlowObservesWorkerUpdatesFromAnotherPreferencesInstance() {
+        val settingsPreferences = AppPreferences(context)
+        val workerPreferences = AppPreferences(context)
+        val generation = workerPreferences.beginPlanLinkChange()
+
+        assertEquals(true, workerPreferences.savePlanLinkIfCurrent("https://calendar.example/private.ics", generation, 1234L))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("https://calendar.example/private.ics", settingsPreferences.planLinkSnapshotFlow.value.url)
+        assertEquals(1234L, settingsPreferences.planLinkSnapshotFlow.value.lastRefreshAt)
+
+        workerPreferences.recordPlanLinkRefreshIfCurrent("https://calendar.example/private.ics", generation, 5678L)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(5678L, settingsPreferences.planLinkSnapshotFlow.value.lastRefreshAt)
+    }
 }

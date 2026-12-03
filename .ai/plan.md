@@ -247,7 +247,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: nowe `core/calendar/*`, `presentation/settings/*`, `AndroidManifest.xml`, miejsca zapisu i importu (ViewModele lub repozytorium), `AppPreferences`, test `CalendarEventMapperTest.kt`.
   Gotowe: testy zielone (przez północ, bez godzin, znacznik w opisie). Sprawdź: S.
 
-- [ ] **5.5 Plan .ics z linku** [Sonnet]
+- [x] **5.5 Plan .ics z linku** [Sonnet]
   Wydziel logikę z `SettingsViewModel.importPlan(icsText)` do `domain/plan/PlanImporter` (używa `IcsParser`), z którego korzystają ViewModel i Worker (zachowanie importu z pliku bez zmian). Ustawienia → „Plan służb": „Wczytaj z linku" (pole URL; `webcal://` zamień na `https://`; tylko `https`), pobranie (HttpURLConnection, timeout 15 s, maks. 2 MB, błędy po polsku: brak internetu, zły adres, to nie jest plik kalendarza). Po udanym imporcie link zapisuje się w `AppPreferences`. Wtedy widać: „Z linku · odświeżono 2 gru, 06:00", „Odśwież teraz", „Odłącz link". `PlanRefreshWorker` co 12 h (warunek: sieć) + przy starcie aplikacji, gdy ostatnie odświeżenie było > 6 h temu. Po odświeżeniu: przeliczenie przypomnień (3.2), odświeżenie widżetu (3.3), synchronizacja kalendarza (5.4).
   Pliki: nowe `domain/plan/*`, `core/plan/PlanRefreshWorker.kt` (lub w `core/reminder/` obok innych Workerów), `presentation/settings/*`, `AppPreferences`, testy `PlanUrlTest.kt` (normalizacja i walidacja URL) i `PlanImporterTest.kt`.
   Gotowe: testy zielone, import z pliku działa jak wcześniej (dotychczasowe testy zielone). Sprawdź: S.

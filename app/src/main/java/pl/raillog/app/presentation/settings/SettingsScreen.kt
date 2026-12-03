@@ -55,6 +55,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -154,6 +155,9 @@ fun SettingsScreen(
 
     val autoBackupInfo by viewModel.autoBackupInfo.collectAsState()
     val planInfo by viewModel.planInfo.collectAsState()
+    val planLinkInput by viewModel.planLinkInput.collectAsState()
+    val planLinkState by viewModel.planLinkState.collectAsState()
+    val planLinkLoading by viewModel.planLinkLoading.collectAsState()
     val distanceEnabled by viewModel.distanceEnabled.collectAsState()
     val afterDutyReminder by viewModel.afterDutyReminder.collectAsState()
     val dailyReminder by viewModel.dailyReminder.collectAsState()
@@ -459,6 +463,36 @@ fun SettingsScreen(
                             Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("IMPORTUJ PLAN (.ics)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("Wczytaj plan z prywatnego linku iCalendar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(
+                            value = planLinkInput,
+                            onValueChange = viewModel::onPlanLinkInputChanged,
+                            enabled = !planLinkLoading,
+                            singleLine = true,
+                            label = { Text("Adres HTTPS lub webcal://") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (planLinkState.url.isNotBlank()) {
+                            Text(
+                                "Z linku · odświeżono ${formatPlanRefreshTime(planLinkState.lastRefreshAt)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = viewModel::importPlanFromLink,
+                            enabled = !planLinkLoading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (planLinkLoading) "POBIERANIE PLANU…" else "WCZYTAJ Z LINKU")
+                        }
+                        if (planLinkState.url.isNotBlank()) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = viewModel::refreshPlanLinkNow, enabled = !planLinkLoading) { Text("Odśwież teraz") }
+                                TextButton(onClick = viewModel::disconnectPlanLink) { Text("Odłącz link") }
+                            }
                         }
                         planInfo?.let { info ->
                             val fmt = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
@@ -1114,6 +1148,10 @@ internal fun createBackupShareIntent(uri: Uri): Intent = Intent(Intent.ACTION_SE
     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     setPackage("com.google.android.apps.docs")
 }
+
+private fun formatPlanRefreshTime(timestamp: Long): String =
+    java.time.Instant.ofEpochMilli(timestamp).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", java.util.Locale("pl")))
 
 
 @Composable

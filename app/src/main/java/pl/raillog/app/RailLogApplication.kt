@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import pl.raillog.app.core.calendar.CalendarSync
+import pl.raillog.app.core.plan.PlanRefreshCoordinator
+import pl.raillog.app.core.plan.PlanRefreshWorker
 
 class RailLogApplication : Application() {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -69,8 +71,16 @@ class RailLogApplication : Application() {
                 .collect { CalendarSync.synchronize(this@RailLogApplication) }
         }
         val preferences = AppPreferences(this)
+        PlanRefreshCoordinator.recoverInterruptedCandidate(preferences)
         if (preferences.driveConnected && preferences.driveBackupIntervalDays > 0) {
             DriveBackupWorker.schedule(this, preferences.driveBackupIntervalDays, preferences.driveBackupWifiOnly)
+        }
+        val planLink = preferences.planLinkSnapshot()
+        if (planLink.url.isNotBlank()) {
+            PlanRefreshWorker.schedule(this)
+            if (planLink.lastRefreshAt == 0L || System.currentTimeMillis() - planLink.lastRefreshAt > 6 * 60 * 60 * 1000L) {
+                PlanRefreshWorker.runNow(this)
+            }
         }
     }
 }

@@ -15,8 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import pl.raillog.app.core.util.IcsParser
 import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.core.drive.DriveBackupWorker
 import pl.raillog.app.core.drive.DriveBackupPolicy
@@ -24,6 +25,14 @@ import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
 import pl.raillog.app.core.calendar.CalendarSync
 import pl.raillog.app.core.calendar.WritableCalendar
+import pl.raillog.app.core.plan.PlanRefreshCoordinator
+import pl.raillog.app.core.plan.PlanRefreshOutcome
+import pl.raillog.app.core.plan.PlanRefreshWorker
+import pl.raillog.app.domain.plan.PlanUrl
+import pl.raillog.app.domain.plan.PlanDownloadException
+import pl.raillog.app.domain.plan.PlanHttpException
+import pl.raillog.app.domain.plan.PlanContentException
+import pl.raillog.app.domain.plan.InvalidPlanCalendarException
 import android.content.Context
 import pl.raillog.app.domain.distance.BackfillResult
 import pl.raillog.app.domain.repository.AutoBackupInfo
@@ -73,6 +82,12 @@ class SettingsViewModel(
     val calendarDuties: StateFlow<Boolean> = _calendarDuties.asStateFlow()
     private val _calendarRemoving = MutableStateFlow(false)
     val calendarRemoving: StateFlow<Boolean> = _calendarRemoving.asStateFlow()
+    private val _planLinkInput = MutableStateFlow(appPreferences.planLinkSnapshot().url)
+    val planLinkInput: StateFlow<String> = _planLinkInput.asStateFlow()
+    val planLinkState: StateFlow<AppPreferences.PlanLinkSnapshot> = appPreferences.planLinkSnapshotFlow
+    private val _planLinkLoading = MutableStateFlow(false)
+    val planLinkLoading: StateFlow<Boolean> = _planLinkLoading.asStateFlow()
+    private var planRefreshJob: Job? = null
 
     fun setDriveConnected(connected: Boolean) {
         if (connected) appContext?.let { DriveBackupWorker.connect(it, appPreferences) } ?: run { appPreferences.driveConnected = true }
@@ -191,6 +206,97 @@ class SettingsViewModel(
     }
     private fun refreshReminders() { requestReminderRefresh() }
 
+    fun onPlanLinkInputChanged(value: String) { _planLinkInput.value = value }
+
+    fun importPlanFromLink(rawUrl: String = _planLinkInput.value) {
+        if (_planLinkLoading.value) return
+        val normalized = try { PlanUrl.normalizeAndValidate(rawUrl) }
+        catch (e: IllegalArgumentException) {
+            viewModelScope.launch { _events.emit(SettingsEvent.ShowMessage(e.message ?: "Nieprawidłowy adres URL.")) }
+            return
+        }
+        _planLinkInput.value = rawUrl
+        _planLinkLoading.value = true
+        planRefreshJob = viewModelScope.launch {
+            var generation: Long? = null
+            var succeeded = false
+            try {
+                val context = appContext ?: throw IllegalStateException("Nie można rozpocząć pobierania planu.")
+                val reservedGeneration = PlanRefreshCoordinator.reserveCandidate(appPreferences)
+                generation = reservedGeneration
+                when (val outcome = PlanRefreshCoordinator.refreshCandidate(context, normalized, reservedGeneration, planRepository, appPreferences)) {
+                    is PlanRefreshOutcome.Updated -> {
+                        succeeded = true
+                        _planLinkInput.value = outcome.url
+                        PlanRefreshWorker.schedule(context)
+                        _events.emit(SettingsEvent.ShowMessage("Wczytano ${outcome.summary.count} służb z linku"))
+                    }
+                    PlanRefreshOutcome.NoDuties -> _events.emit(SettingsEvent.ShowMessage("W pliku z linku nie znaleziono służb z godzinami"))
+                    PlanRefreshOutcome.Stale, PlanRefreshOutcome.NoLink -> Unit
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(SettingsEvent.ShowMessage(planRefreshError(error)))
+            } finally {
+                withContext(NonCancellable) {
+                    val context = appContext
+                    val gen = generation
+                    if (!succeeded && gen != null) {
+                        val cleared = PlanRefreshCoordinator.finishCandidate(appPreferences, gen)
+                        if (cleared && context != null && appPreferences.planLinkSnapshot().url.isNotBlank()) {
+                            PlanRefreshWorker.schedule(context)
+                        }
+                    }
+                    _planLinkLoading.value = false
+                    planRefreshJob = null
+                }
+            }
+        }
+    }
+
+    fun refreshPlanLinkNow() {
+        if (_planLinkLoading.value) return
+        val context = appContext ?: return
+        if (appPreferences.planLinkSnapshot().url.isBlank()) return
+        _planLinkLoading.value = true
+        planRefreshJob = viewModelScope.launch {
+            try {
+                when (val outcome = PlanRefreshCoordinator.refreshSavedLink(context, planRepository, appPreferences)) {
+                    is PlanRefreshOutcome.Updated -> {
+                        _events.emit(SettingsEvent.ShowMessage("Plan służb odświeżony"))
+                    }
+                    PlanRefreshOutcome.NoDuties -> _events.emit(SettingsEvent.ShowMessage("W pliku z linku nie znaleziono służb z godzinami"))
+                    PlanRefreshOutcome.NoLink, PlanRefreshOutcome.Stale -> Unit
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _events.emit(SettingsEvent.ShowMessage(planRefreshError(error)))
+            } finally {
+                if (appPreferences.planLinkSnapshot().url.isNotBlank()) PlanRefreshWorker.schedule(context)
+                _planLinkLoading.value = false
+                planRefreshJob = null
+            }
+        }
+    }
+
+    fun disconnectPlanLink() {
+        viewModelScope.launch {
+            PlanRefreshCoordinator.disconnect(appContext, appPreferences)
+            planRefreshJob?.cancel()
+            _planLinkInput.value = ""
+            _events.emit(SettingsEvent.ShowMessage("Odłączono link planu. Wczytany plan pozostaje w aplikacji."))
+        }
+    }
+
+    private fun planRefreshError(error: Throwable): String = when (error) {
+        is PlanHttpException -> "Serwer odpowiedział błędem HTTP ${error.statusCode}."
+        is PlanContentException, is InvalidPlanCalendarException -> "To nie jest plik kalendarza (.ics)."
+        is PlanDownloadException -> error.message ?: "Nie udało się pobrać planu."
+        else -> "Nie udało się odświeżyć planu."
+    }
+
     private val _backfillPreview = MutableStateFlow<BackfillResult?>(null)
     val backfillPreview: StateFlow<BackfillResult?> = _backfillPreview.asStateFlow()
 
@@ -258,8 +364,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             _isProcessing.value = true
             try {
-                val events = withContext(Dispatchers.Default) { IcsParser.parse(icsText) }
-                val summary = planRepository.importPlan(events)
+                val summary = PlanRefreshCoordinator.importFile(icsText, planRepository, appPreferences)
                 if (summary != null) requestWidgetRefresh()
                 refreshReminders()
                 val message = if (summary == null) {
@@ -283,7 +388,7 @@ class SettingsViewModel(
     fun clearPlan() {
         viewModelScope.launch {
             try {
-                planRepository.clearPlan()
+                PlanRefreshCoordinator.clearPlan(planRepository, appPreferences)
                 requestWidgetRefresh()
                 refreshReminders()
                 _events.emit(SettingsEvent.ShowMessage("Plan służb wyczyszczony"))
