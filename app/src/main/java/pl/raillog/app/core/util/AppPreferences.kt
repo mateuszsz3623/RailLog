@@ -1,6 +1,7 @@
 package pl.raillog.app.core.util
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,14 @@ class AppPreferences(context: Context) {
     val distanceEnabledFlow: StateFlow<Boolean> = _distanceEnabled.asStateFlow()
     private val _hiddenYearReview = MutableStateFlow(readHiddenYearReview())
     val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
+    private val _driveLastBackupAt = MutableStateFlow(preferences.getLong("drive_last_backup_at", 0L))
+    val driveLastBackupAtFlow: StateFlow<Long> = _driveLastBackupAt.asStateFlow()
+
+    private val driveLastBackupListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            if (key == "drive_last_backup_at") _driveLastBackupAt.value = shared.getLong(key, 0L)
+    }
+
+    init { preferences.registerOnSharedPreferenceChangeListener(driveLastBackupListener) }
 
     var distanceEnabled: Boolean
         get() = preferences.getBoolean(KEY_DISTANCE_ENABLED, false)
@@ -47,6 +56,63 @@ class AppPreferences(context: Context) {
     var dailyReminderTime: String
         get() = preferences.getString(KEY_DAILY_TIME, "21:00") ?: "21:00"
         set(value) { preferences.edit().putString(KEY_DAILY_TIME, value).apply() }
+
+    var driveBackupEnabled: Boolean
+        get() = preferences.getBoolean("drive_backup_enabled", false)
+        set(value) { preferences.edit().putBoolean("drive_backup_enabled", value).apply() }
+    var driveConnected: Boolean
+        get() = preferences.getBoolean("drive_connected", false)
+        set(value) { preferences.edit().putBoolean("drive_connected", value).apply() }
+    var driveBackupIntervalDays: Int
+        get() = preferences.getInt("drive_backup_interval_days", 0)
+        set(value) { preferences.edit().putInt("drive_backup_interval_days", value.coerceIn(0, 7)).apply() }
+    var driveBackupWifiOnly: Boolean
+        get() = preferences.getBoolean("drive_backup_wifi_only", false)
+        set(value) { preferences.edit().putBoolean("drive_backup_wifi_only", value).apply() }
+    var driveLastBackupAt: Long
+        get() = preferences.getLong("drive_last_backup_at", 0L)
+        set(value) { preferences.edit().putLong("drive_last_backup_at", value).apply() }
+    var driveLastDataUpdatedAt: Long
+        get() = preferences.getLong("drive_last_data_updated_at", 0L)
+        set(value) { preferences.edit().putLong("drive_last_data_updated_at", value).apply() }
+    var driveLastDutyCount: Int
+        get() = preferences.getInt("drive_last_duty_count", -1)
+        set(value) { preferences.edit().putInt("drive_last_duty_count", value).apply() }
+    var driveRetentionPending: Boolean
+        get() = preferences.getBoolean("drive_retention_pending", false)
+        set(value) { preferences.edit().putBoolean("drive_retention_pending", value).apply() }
+    val driveSessionGeneration: Long
+        get() = preferences.getLong("drive_session_generation", 0L)
+
+    fun beginDriveSession(): Long {
+        val next = driveSessionGeneration + 1
+        preferences.edit().putBoolean("drive_connected", true).putLong("drive_session_generation", next)
+            .putLong("drive_last_backup_at", 0L).putLong("drive_last_data_updated_at", 0L)
+            .putInt("drive_last_duty_count", -1).putBoolean("drive_retention_pending", false).apply()
+        _driveLastBackupAt.value = 0L
+        return next
+    }
+
+    fun recordDriveBackup(timestamp: Long, updatedAt: Long, dutyCount: Int) {
+        preferences.edit().putLong("drive_last_backup_at", timestamp)
+            .putLong("drive_last_data_updated_at", updatedAt)
+            .putInt("drive_last_duty_count", dutyCount).putBoolean("drive_retention_pending", true).apply()
+        _driveLastBackupAt.value = timestamp
+    }
+
+    fun clearDriveRetentionPending(generation: Long): Boolean {
+        if (driveSessionGeneration != generation || !driveConnected) return false
+        preferences.edit().putBoolean("drive_retention_pending", false).apply()
+        return true
+    }
+
+    fun clearDriveBackupState() {
+        preferences.edit().putBoolean("drive_connected", false).putLong("drive_session_generation", driveSessionGeneration + 1)
+            .putBoolean("drive_backup_enabled", false).putBoolean("drive_retention_pending", false)
+            .putInt("drive_backup_interval_days", 0).putLong("drive_last_backup_at", 0L)
+            .putLong("drive_last_data_updated_at", 0L).putInt("drive_last_duty_count", -1).apply()
+        _driveLastBackupAt.value = 0L
+    }
 
     fun wasReminderDelivered(key: String): Boolean = preferences.getStringSet(KEY_DELIVERED_REMINDERS, emptySet())?.contains(key) == true
 

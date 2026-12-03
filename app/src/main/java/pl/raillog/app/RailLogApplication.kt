@@ -7,6 +7,8 @@ import android.os.Build
 import pl.raillog.app.core.reminder.ReminderScheduler
 import pl.raillog.app.core.database.RailLogDatabase
 import pl.raillog.app.core.util.AutoBackupStore
+import pl.raillog.app.core.drive.DriveBackupWorker
+import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.data.repository.DutyRepositoryImpl
 import pl.raillog.app.data.repository.PlanRepositoryImpl
 import pl.raillog.app.presentation.widget.RailLogWidget
@@ -48,9 +50,16 @@ class RailLogApplication : Application() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(REMINDER_CHANNEL_ID, "Przypomnienia", NotificationManager.IMPORTANCE_DEFAULT)
             )
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel("drive_backups", "Kopie zapasowe", NotificationManager.IMPORTANCE_DEFAULT)
+            )
         }
         database = RailLogDatabase.getDatabase(this)
         dutyRepository = DutyRepositoryImpl(database.dutyDao(), AutoBackupStore(File(filesDir, "auto_backup")))
         planRepository = PlanRepositoryImpl(database.plannedDutyDao())
+        val preferences = AppPreferences(this)
+        if (preferences.driveConnected && preferences.driveBackupIntervalDays > 0) {
+            DriveBackupWorker.schedule(this, preferences.driveBackupIntervalDays, preferences.driveBackupWifiOnly)
+        }
     }
 }

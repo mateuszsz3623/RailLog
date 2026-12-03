@@ -231,7 +231,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/settings/*`, ewentualnie `core/util/BackupManager.kt`, test `BackupFileNameTest.kt`.
   Gotowe: test zielony, build zielony. Sprawdź: S.
 
-- [ ] **5.3 Automatyczna kopia na Dysku Google** [Sonnet, przegląd Opus]
+- [x] **5.3 Automatyczna kopia na Dysku Google** [Sonnet, przegląd Opus]
   Manifest: `android.permission.INTERNET`. Zależność `com.google.android.gms:play-services-auth` (najnowsza stabilna). Nowy pakiet `core/drive/`:
   - `DriveAuth`: `Identity.getAuthorizationClient(context).authorize(AuthorizationRequest` ze `Scope("https://www.googleapis.com/auth/drive.appdata"))`. Gdy wynik `hasResolution()`, Ustawienia uruchamiają `pendingIntent` (`StartIntentSenderForResult`). W tle (Worker) tylko ciche `authorize`, a gdy wymaga zgody, powiadomienie „Połącz ponownie RailLog z Dyskiem Google" (kanał „Kopie zapasowe").
   - `DriveClient` (HttpURLConnection + kotlinx-serialization, timeouty 20 s): `upload(name, json)` (multipart do `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`, `parents=["appDataFolder"]`), `list()` (`files?spaces=appDataFolder&fields=files(id,name,createdTime,size)&orderBy=createdTime desc`), `download(id)` (`alt=media`), `delete(id)`. Błąd 401 → jedno ponowienie z nowym tokenem.

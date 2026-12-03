@@ -18,6 +18,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.raillog.app.core.util.IcsParser
 import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.core.drive.DriveBackupWorker
+import pl.raillog.app.core.drive.DriveBackupPolicy
+import pl.raillog.app.core.drive.DriveSession
+import pl.raillog.app.core.drive.DriveFile
+import android.content.Context
 import pl.raillog.app.domain.distance.BackfillResult
 import pl.raillog.app.domain.repository.AutoBackupInfo
 import pl.raillog.app.domain.repository.DutyRepository
@@ -31,6 +36,7 @@ sealed class SettingsEvent {
     data class SaveToFile(val content: String, val filename: String) : SettingsEvent()
     data class ShowMessage(val message: String) : SettingsEvent()
     data class ShowSnackbar(val message: String) : SettingsEvent()
+    data class RestoreBackupContent(val json: String) : SettingsEvent()
 }
 
 data class PlanInfo(val count: Int, val from: LocalDate, val to: LocalDate)
@@ -39,9 +45,91 @@ class SettingsViewModel(
     private val repository: DutyRepository,
     private val planRepository: PlanRepository,
     private val appPreferences: AppPreferences,
+    private val appContext: Context? = null,
     private val requestReminderRefresh: () -> Unit = {},
     private val requestWidgetRefresh: () -> Unit = {}
 ) : ViewModel() {
+
+    private val _driveConnected = MutableStateFlow(appPreferences.driveConnected)
+    val driveConnected: StateFlow<Boolean> = _driveConnected.asStateFlow()
+    private val _driveInterval = MutableStateFlow(appPreferences.driveBackupIntervalDays)
+    val driveInterval: StateFlow<Int> = _driveInterval.asStateFlow()
+    private val _driveWifiOnly = MutableStateFlow(appPreferences.driveBackupWifiOnly)
+    val driveWifiOnly: StateFlow<Boolean> = _driveWifiOnly.asStateFlow()
+    val driveLastBackup: StateFlow<Long> = appPreferences.driveLastBackupAtFlow
+    private val _driveFiles = MutableStateFlow<List<DriveFile>>(emptyList())
+    val driveFiles: StateFlow<List<DriveFile>> = _driveFiles.asStateFlow()
+    private val _driveFilesLoading = MutableStateFlow(false)
+    val driveFilesLoading: StateFlow<Boolean> = _driveFilesLoading.asStateFlow()
+
+    fun setDriveConnected(connected: Boolean) {
+        if (connected) appContext?.let { DriveBackupWorker.connect(it, appPreferences) } ?: run { appPreferences.driveConnected = true }
+        else appContext?.let { DriveBackupWorker.disconnect(it, appPreferences) } ?: run { appPreferences.clearDriveBackupState() }
+        _driveConnected.value = connected
+        scheduleDriveBackup()
+    }
+    fun setDriveInterval(days: Int) {
+        if (!_driveConnected.value) return
+        appPreferences.driveBackupIntervalDays = days
+        appPreferences.driveBackupEnabled = days > 0
+        _driveInterval.value = days
+        scheduleDriveBackup()
+    }
+    fun setDriveWifiOnly(enabled: Boolean) {
+        if (!_driveConnected.value) return
+        appPreferences.driveBackupWifiOnly = enabled
+        _driveWifiOnly.value = enabled
+        scheduleDriveBackup()
+    }
+    fun runDriveBackupNow() {
+        appContext?.let(DriveBackupWorker::runNow)
+    }
+    fun loadDriveBackups() {
+        viewModelScope.launch {
+            _driveFilesLoading.value = true
+            try {
+                val context = appContext ?: return@launch
+                val generation = appPreferences.driveSessionGeneration
+                val drive = DriveSession(context, beforeRequest = { ensureDriveGeneration(generation) }).client()
+                val files = withContext(Dispatchers.IO) { drive.list().filter { DriveBackupPolicy.isRailLogBackup(it) } }
+                ensureDriveGeneration(generation)
+                _driveFiles.value = files
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _events.emit(SettingsEvent.ShowMessage("Nie udało się pobrać kopii z Dysku Google.")) }
+            finally { _driveFilesLoading.value = false }
+        }
+    }
+    fun restoreDriveBackup(file: DriveFile) {
+        viewModelScope.launch {
+            try {
+                val context = appContext ?: return@launch
+                val generation = appPreferences.driveSessionGeneration
+                val drive = DriveSession(context, beforeRequest = { ensureDriveGeneration(generation) }).client()
+                val json = withContext(Dispatchers.IO) { drive.download(file.id) }
+                ensureDriveGeneration(generation)
+                _events.emit(SettingsEvent.RestoreBackupContent(json))
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _events.emit(SettingsEvent.ShowMessage("Nie udało się pobrać kopii z Dysku Google.")) }
+        }
+    }
+    fun disconnectDrive() {
+        appContext?.let { DriveBackupWorker.disconnect(it, appPreferences) } ?: run { appPreferences.clearDriveBackupState() }
+        _driveConnected.value = false
+        _driveInterval.value = 0
+        appContext?.let { context -> viewModelScope.launch {
+            try { withContext(Dispatchers.IO) { DriveSession(context).revoke() } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _events.emit(SettingsEvent.ShowMessage("Odłączono kopie lokalnie, ale nie udało się cofnąć zgody Google.")) }
+        } }
+    }
+    private fun scheduleDriveBackup() {
+        appContext?.let { DriveBackupWorker.schedule(it, _driveInterval.value, _driveWifiOnly.value) }
+    }
+    private fun ensureDriveGeneration(generation: Long) {
+        if (!appPreferences.driveConnected || appPreferences.driveSessionGeneration != generation) {
+            throw IllegalStateException("Połączenie z Dyskiem Google uległo zmianie")
+        }
+    }
 
     val distanceEnabled = appPreferences.distanceEnabledFlow
     private val _afterDutyReminder = MutableStateFlow(appPreferences.afterDutyReminderEnabled)
@@ -318,12 +406,13 @@ class SettingsViewModel(
         private val repository: DutyRepository,
         private val planRepository: PlanRepository,
         private val appPreferences: AppPreferences,
+        private val appContext: Context? = null,
         private val requestReminderRefresh: () -> Unit = {},
         private val requestWidgetRefresh: () -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, planRepository, appPreferences, requestReminderRefresh, requestWidgetRefresh) as T
+            return SettingsViewModel(repository, planRepository, appPreferences, appContext, requestReminderRefresh, requestWidgetRefresh) as T
         }
     }
 }

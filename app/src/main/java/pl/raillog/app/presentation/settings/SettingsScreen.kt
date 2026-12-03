@@ -11,6 +11,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -95,6 +96,8 @@ import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.core.util.GOOGLE_PLAY_MARKET_URL
 import pl.raillog.app.core.util.GOOGLE_PLAY_WEB_URL
 import pl.raillog.app.core.util.PRIVACY_POLICY_URL
+import pl.raillog.app.core.drive.DriveSession
+import pl.raillog.app.core.drive.DriveFile
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -112,6 +115,11 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val isProcessing by viewModel.isProcessing.collectAsState()
+    val driveConnected by viewModel.driveConnected.collectAsState()
+    val driveInterval by viewModel.driveInterval.collectAsState()
+    val driveWifiOnly by viewModel.driveWifiOnly.collectAsState()
+    val driveLastBackup by viewModel.driveLastBackup.collectAsState()
+    val driveFiles by viewModel.driveFiles.collectAsState()
 
     val autoBackupInfo by viewModel.autoBackupInfo.collectAsState()
     val planInfo by viewModel.planInfo.collectAsState()
@@ -127,6 +135,17 @@ fun SettingsScreen(
         else if (granted && option == "daily") viewModel.setDailyReminder(true)
         else Toast.makeText(context, "Zezwól na powiadomienia w ustawieniach telefonu, aby otrzymywać przypomnienia", Toast.LENGTH_LONG).show()
     }
+    val driveSession = remember(context) { DriveSession(context) }
+    val driveAuthorizationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            runCatching { driveSession.resultFromIntent(result.data!!) }
+                .onSuccess { if (driveSession.token(it) != null) viewModel.setDriveConnected(true) }
+                .onFailure { Toast.makeText(context, "Nie udało się połączyć z Dyskiem Google", Toast.LENGTH_LONG).show() }
+        }
+    }
+    var showDriveRestoreList by remember { mutableStateOf(false) }
+    var showDriveBackupConfirm by remember { mutableStateOf(false) }
+    val driveFilesLoading by viewModel.driveFilesLoading.collectAsState()
     fun requestReminderPermission(option: String, enabled: Boolean) {
         if (!enabled) {
             if (option == "after") viewModel.setAfterDutyReminder(false) else viewModel.setDailyReminder(false)
@@ -267,6 +286,10 @@ fun SettingsScreen(
                     } catch (e: Exception) {
                         Toast.makeText(context, "Nie udało się przygotować kopii: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                     }
+                }
+                is SettingsEvent.RestoreBackupContent -> {
+                    pendingRestoreJson = event.json
+                    showRestoreConfirmDialog = true
                 }
                 is SettingsEvent.ShowMessage -> {
                     Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
@@ -513,6 +536,43 @@ fun SettingsScreen(
             item {
                 FormSectionHeader(title = "KOPIA ZAPASOWA I PRZYWRACANIE")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Kopia na Dysku Google", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        Text(if (driveConnected) "Połączono · ostatnia kopia: ${if (driveLastBackup > 0) formatBackupTime(driveLastBackup) else "brak"}" else "Nie połączono", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    val result = runCatching { withContext(Dispatchers.IO) { driveSession.authorization() } }.getOrNull()
+                                    if (result == null) Toast.makeText(context, "Nie udało się rozpocząć połączenia", Toast.LENGTH_LONG).show()
+                                    else {
+                                        val pendingIntent = driveSession.resolution(result)
+                                        if (pendingIntent != null) driveAuthorizationLauncher.launch(IntentSenderRequest.Builder(pendingIntent).build())
+                                        else if (driveSession.token(result) != null) viewModel.setDriveConnected(true)
+                                    }
+                                }
+                            }, modifier = Modifier.weight(1f)) { Text(if (driveConnected) "Połącz ponownie" else "Połącz z Dyskiem Google") }
+                            if (driveConnected) TextButton(onClick = viewModel::disconnectDrive) { Text("Odłącz") }
+                        }
+                        Text("Częstotliwość kopii", style = MaterialTheme.typography.labelLarge)
+                        Column {
+                            listOf(0 to "Wyłączona", 1 to "Codziennie", 7 to "Co tydzień").forEach { (days, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = driveInterval == days, enabled = driveConnected, onClick = { viewModel.setDriveInterval(days) })
+                                    Text(label, color = if (driveConnected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tylko przez Wi-Fi", modifier = Modifier.weight(1f))
+                            Switch(checked = driveWifiOnly, enabled = driveConnected, onCheckedChange = viewModel::setDriveWifiOnly)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showDriveBackupConfirm = true }, enabled = driveConnected, modifier = Modifier.weight(1f)) { Text("Zrób kopię teraz") }
+                            OutlinedButton(onClick = { viewModel.loadDriveBackups(); showDriveRestoreList = true }, enabled = driveConnected, modifier = Modifier.weight(1f)) { Text("Przywróć z Dysku") }
+                        }
+                    }
+                }
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TonalSectionIcon(Icons.Default.Backup)
@@ -697,6 +757,35 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showDriveRestoreList) {
+        AlertDialog(
+            onDismissRequest = { showDriveRestoreList = false },
+            title = { Text("Kopie na Dysku Google") },
+            text = {
+                if (driveFilesLoading) CircularProgressIndicator()
+                else if (driveFiles.isEmpty()) Text("Nie znaleziono kopii RailLog na Dysku Google.")
+                else Column {
+                    driveFiles.forEach { file ->
+                        TextButton(onClick = { showDriveRestoreList = false; viewModel.restoreDriveBackup(file) }) {
+                            Text("${file.name} · ${file.size?.let { "$it B" } ?: "rozmiar nieznany"}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDriveRestoreList = false }) { Text("Zamknij") } }
+        )
+    }
+
+    if (showDriveBackupConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDriveBackupConfirm = false },
+            title = { Text("Utworzyć kopię na Dysku?") },
+            text = { Text("Zapiszemy aktualne służby w prywatnym folderze danych RailLog na Dysku Google.") },
+            confirmButton = { TextButton(onClick = { showDriveBackupConfirm = false; viewModel.runDriveBackupNow() }) { Text("Utwórz kopię") } },
+            dismissButton = { TextButton(onClick = { showDriveBackupConfirm = false }) { Text("Anuluj") } }
+        )
     }
 
 
