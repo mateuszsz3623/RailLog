@@ -8,7 +8,8 @@ data class SeriesStatItem(
 
 data class RouteStatItem(
     val route: String,
-    val count: Int
+    val count: Int,
+    val kilometers: Double = 0.0
 )
 
 data class MonthStatItem(
@@ -16,7 +17,9 @@ data class MonthStatItem(
     val displayMonth: String, // e.g. "Październik 2026"
     val dutiesCount: Int,
     val overtimeMinutes: Int,
-    val workedMinutes: Int = 0
+    val workedMinutes: Int = 0,
+    val kilometers: Double = 0.0,
+    val legsWithoutDistance: Int = 0
 )
 
 data class StatisticsData(
@@ -32,5 +35,9 @@ data class StatisticsData(
     /** Service counts from Monday to Sunday for the selected period. */
     val weekdayDistribution: List<Int> = List(7) { 0 },
     /** Mean duration among duties that have a stored or calculable duration. */
-    val averageDutyMinutes: Int? = null
+    val averageDutyMinutes: Int? = null,
+    val totalKilometers: Double = 0.0,
+    val legsWithoutDistance: Int = 0,
+    val currentMonthKilometers: Double = 0.0,
+    val allTimeKilometers: Double = 0.0
 )

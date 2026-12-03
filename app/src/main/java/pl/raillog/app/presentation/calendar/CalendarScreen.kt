@@ -57,6 +57,7 @@ import pl.raillog.app.core.designsystem.component.RailLogSecondaryButton
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.KmFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -73,7 +74,8 @@ fun CalendarScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDutyDetail: (Long) -> Unit,
     onSaveFromPlan: (Long) -> Unit,
-    onNavigateToNewDuty: (LocalDate) -> Unit = {}
+    onNavigateToNewDuty: (LocalDate) -> Unit = {},
+    distanceEnabled: Boolean = false
 ) {
     val allDuties by viewModel.duties.collectAsState()
     val planned by viewModel.planned.collectAsState()
@@ -142,11 +144,17 @@ fun CalendarScreen(
                 }) {
                     Icon(imageVector = Icons.Default.ChevronLeft, contentDescription = "Poprzedni miesiąc")
                 }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = displayMonth,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (distanceEnabled) {
+                    val km = viewModel.distanceForMonth(currentYearMonth).kilometers
+                    if (km > 0) Text("${KmFormat.format(km)} w miesiącu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                }
                 IconButton(onClick = {
                     targetPage.intValue = (targetPage.intValue + 1).coerceAtMost(MONTH_PAGER_PAGE_COUNT - 1)
                     pagerScope.launch { pagerState.animateScrollToPage(targetPage.intValue) }
@@ -193,6 +201,10 @@ fun CalendarScreen(
             val formattedSelected = selectedDate.format(selectedDateFormatter).replaceFirstChar { it.uppercase() }
 
             FormSectionHeader(title = formattedSelected.uppercase())
+            if (distanceEnabled) {
+                val km = viewModel.distanceForDay(selectedDate).kilometers
+                if (km > 0) Text("Razem: ${KmFormat.format(km)}", modifier = Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
 
             if (plannedOnSelectedDate.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

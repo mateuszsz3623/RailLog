@@ -16,6 +16,7 @@ import pl.raillog.app.core.util.VehicleStringParser
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.distance.BackfillResult
 import pl.raillog.app.domain.distance.DistanceBackfill
+import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.distance.RouteDistanceMemory
 import pl.raillog.app.domain.model.DutyFilter
 import pl.raillog.app.domain.model.DutyFilterType
@@ -226,7 +227,7 @@ class DutyRepositoryImpl(
             .replace(Regex("\\p{Mn}+"), "")
     }
 
-    override fun getStatistics(selectedMonth: YearMonth?): Flow<StatisticsData> {
+    override fun getStatistics(selectedMonth: YearMonth?, selectedYear: Int?): Flow<StatisticsData> {
         val polishMonthFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl"))
         val now = LocalDate.now()
 
@@ -236,6 +237,8 @@ class DutyRepositoryImpl(
             // Filter by selectedMonth if specified
             val targetDuties = if (selectedMonth != null) {
                 allDuties.filter { it.date.year == selectedMonth.year && it.date.monthValue == selectedMonth.monthValue }
+            } else if (selectedYear != null) {
+                allDuties.filter { it.date.year == selectedYear }
             } else {
                 allDuties
             }
@@ -259,6 +262,9 @@ class DutyRepositoryImpl(
             val currentMonthDuties = currentMonthList.size
             val currentMonthOvertime = currentMonthList.sumOf { it.overtimeMinutes }
             val currentMonthWorkedMinutes = currentMonthList.sumOf { it.workedMinutes() }
+            val currentMonthDistance = DistanceTotals.total(currentMonthList)
+            val periodDistance = DistanceTotals.total(targetDuties)
+            val allDistance = DistanceTotals.total(allDuties)
 
             // Series ranking
             val seriesGroups = targetDuties.flatMap { duty ->
@@ -283,16 +289,14 @@ class DutyRepositoryImpl(
             }
 
             // Route ranking
-            val routeGroups = targetDuties.map { it.displayRoute }
-                .filter { it.isNotBlank() && it != "—" }
-                .groupingBy { it }
-                .eachCount()
+            val routeGroups = targetDuties.groupBy { it.displayRoute }
+                .filterKeys { it.isNotBlank() && it != "—" }
                 .toList()
-                .sortedByDescending { it.second }
+                .sortedByDescending { it.second.size }
                 .take(5)
 
-            val topRoutes = routeGroups.map { (route, count) ->
-                RouteStatItem(route = route, count = count)
+            val topRoutes = routeGroups.map { (route, routeDuties) ->
+                RouteStatItem(route = route, count = routeDuties.size, kilometers = DistanceTotals.total(routeDuties).kilometers)
             }
 
             // Monthly history for trend view
@@ -300,12 +304,15 @@ class DutyRepositoryImpl(
                 .toSortedMap(compareByDescending { it })
             val monthlyHistory = monthGroups.map { (yearMonth, monthDuties) ->
                 val month = YearMonth.parse(yearMonth)
+                val monthDistance = DistanceTotals.total(monthDuties)
                 MonthStatItem(
                     yearMonth = yearMonth,
                     displayMonth = month.atDay(1).format(polishMonthFormatter).replaceFirstChar { it.uppercase() },
                     dutiesCount = monthDuties.size,
                     overtimeMinutes = monthDuties.sumOf { it.overtimeMinutes },
-                    workedMinutes = monthDuties.sumOf { it.workedMinutes() }
+                    workedMinutes = monthDuties.sumOf { it.workedMinutes()},
+                    kilometers = monthDistance.kilometers,
+                    legsWithoutDistance = monthDistance.legsWithoutDistance
                 )
             }
 
@@ -320,7 +327,11 @@ class DutyRepositoryImpl(
                 topRoutes = topRoutes,
                 monthlyHistory = monthlyHistory,
                 weekdayDistribution = weekdayDistribution,
-                averageDutyMinutes = averageDutyMinutes
+                averageDutyMinutes = averageDutyMinutes,
+                totalKilometers = periodDistance.kilometers,
+                legsWithoutDistance = periodDistance.legsWithoutDistance,
+                currentMonthKilometers = currentMonthDistance.kilometers,
+                allTimeKilometers = allDistance.kilometers
             )
         }.flowOn(Dispatchers.Default)
     }

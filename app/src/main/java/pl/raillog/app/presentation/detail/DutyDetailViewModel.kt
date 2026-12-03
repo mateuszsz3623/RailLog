@@ -12,9 +12,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.DistanceTotal
+import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.repository.DutyRepository
 
-data class DutyDetailState(val duty: Duty? = null, val isLoading: Boolean = true)
+data class DutyDetailState(val duty: Duty? = null, val distance: DistanceTotal = DistanceTotal(0.0, 0), val isLoading: Boolean = true)
 
 class DutyDetailViewModel(
     private val repository: DutyRepository,
@@ -22,7 +24,7 @@ class DutyDetailViewModel(
 ) : ViewModel() {
 
     val detailState: StateFlow<DutyDetailState> = repository.getDutyById(dutyId)
-        .map { DutyDetailState(duty = it, isLoading = false) }
+        .map { DutyDetailState(duty = it, distance = it?.let(DistanceTotals::forDuty) ?: DistanceTotal(0.0, 0), isLoading = false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DutyDetailState())
 
     private val _errorEvent = MutableSharedFlow<String>()

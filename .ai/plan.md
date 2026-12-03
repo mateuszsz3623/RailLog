@@ -163,7 +163,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/dutyform/*`, test `DutyFormKmTest.kt` (logika autouzupełniania: puste → z pamięci, ręczna zmiana blokuje nadpisanie, wyłączony przełącznik nie kasuje km, walidacja).
   Gotowe: testy zielone, zrzut formularza z km (jeden z pamięci, jeden ręczny, jeden pusty). Sprawdź: S+Z.
 
-- [ ] **2.10 Kilometry — sumy na ekranach** [Sonnet]
+- [x] **2.10 Kilometry — sumy na ekranach** [Sonnet]
   Tylko gdy `distanceEnabled` (inaczej ekrany wyglądają jak dotąd):
   - **Szczegóły**: km przy każdym odcinku i „Razem: X km" w nagłówku. Tekst „Udostępnij" (2.3) dopisuje km. **Historia**: na karcie służby chip „X km" (gdy > 0). **Kalendarz**: w panelu wybranego dnia suma km dnia, a w nagłówku miesiąca „X km w miesiącu".
   - **Start**: kafel „Kilometry" z sumą bieżącego miesiąca (`AnimatedCounter`) obok kafli służb i nadgodzin.

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.stateIn
 import pl.raillog.app.core.util.WorkingTimeNorm
 import java.time.YearMonth
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.domain.model.StatisticsData
 import pl.raillog.app.domain.repository.DutyRepository
@@ -23,7 +24,7 @@ class DashboardViewModel(
     val dashboardState: StateFlow<DashboardState> = combine(
         repository.getStatistics(),
         repository.getAllDuties()
-    ) { statistics, duties -> DashboardState(statistics, duties, isLoading = false) }
+    ) { statistics, duties -> DashboardState(statistics, duties, DistanceTotals.forMonth(duties, YearMonth.now()).kilometers, isLoading = false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardState())
 
     val latestDuty: StateFlow<Duty?> = repository.getLatestDuty()
@@ -60,6 +61,7 @@ class DashboardViewModel(
 data class DashboardState(
     val statistics: StatisticsData = StatisticsData(),
     val duties: List<Duty> = emptyList(),
+    val currentMonthKilometers: Double = 0.0,
     val isLoading: Boolean = true
 )
 

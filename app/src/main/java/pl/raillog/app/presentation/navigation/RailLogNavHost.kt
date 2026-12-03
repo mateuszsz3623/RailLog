@@ -44,6 +44,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -116,6 +117,7 @@ fun RailLogNavHost(
 ) {
     val context = LocalContext.current
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
+    val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
     var pendingDestination by remember { mutableStateOf<String?>(null) }
     var focusPlanInSettings by remember { mutableStateOf(false) }
@@ -286,6 +288,7 @@ fun RailLogNavHost(
                 val vm: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory(repository, planRepository))
                 DashboardScreen(
                     viewModel = vm,
+                    distanceEnabled = distanceEnabled,
                     onNavigateToNewDuty = { prefilledVehicle ->
                         val route = if (prefilledVehicle != null) {
                             val encoded = URLEncoder.encode(prefilledVehicle, StandardCharsets.UTF_8.toString())
@@ -316,6 +319,7 @@ fun RailLogNavHost(
                 val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(repository))
                 HistoryScreen(
                     viewModel = vm,
+                    distanceEnabled = distanceEnabled,
                     onNavigateToDutyDetail = { dutyId ->
                         navController.navigate(Screen.DutyDetail.createRoute(dutyId))
                     },
@@ -331,7 +335,7 @@ fun RailLogNavHost(
             // Statistics
             composable(Screen.Statistics.route) {
                 val vm: StatisticsViewModel = viewModel(factory = StatisticsViewModel.Factory(repository, planRepository))
-                StatisticsScreen(viewModel = vm)
+                StatisticsScreen(viewModel = vm, distanceEnabled = distanceEnabled)
             }
 
             // Settings
@@ -351,6 +355,7 @@ fun RailLogNavHost(
                 val vm: CalendarViewModel = viewModel(factory = CalendarViewModel.Factory(repository, planRepository))
                 CalendarScreen(
                     viewModel = vm,
+                    distanceEnabled = distanceEnabled,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToDutyDetail = { dutyId ->
                         navController.navigate(Screen.DutyDetail.createRoute(dutyId))
@@ -435,6 +440,7 @@ fun RailLogNavHost(
 
                 DutyDetailScreen(
                     viewModel = vm,
+                    distanceEnabled = distanceEnabled,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToEdit = { id ->
                         navController.navigate("duty_form?dutyId=$id&prefilledVehicle=")

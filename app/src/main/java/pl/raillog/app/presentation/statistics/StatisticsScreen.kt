@@ -33,6 +33,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -59,6 +63,7 @@ import pl.raillog.app.core.util.DutyTimeCalculator
 import pl.raillog.app.core.util.WorkingTimeNorm
 import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.domain.model.SeriesStatItem
+import pl.raillog.app.domain.distance.KmFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,7 +71,8 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
-    viewModel: StatisticsViewModel
+    viewModel: StatisticsViewModel,
+    distanceEnabled: Boolean = false
 ) {
     val statisticsState by viewModel.statisticsState.collectAsState()
     val stats = statisticsState.statistics
@@ -76,6 +82,13 @@ fun StatisticsScreen(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amberAccent = if (isDark) PantographAmber else PantographAmberDark
     val overtimeLegendColor = RailLogTheme.extendedColors.chartOvertime
+    var showKilometers by remember { mutableStateOf(false) }
+    LaunchedEffect(distanceEnabled, selectedPeriod) {
+        if (!distanceEnabled) {
+            showKilometers = false
+            if (selectedPeriod is SelectedPeriod.Year) viewModel.selectAllTime()
+        }
+    }
 
     val monthFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl"))
     val currentYm = YearMonth.now()
@@ -84,8 +97,13 @@ fun StatisticsScreen(
     val periodTitle = when (val p = selectedPeriod) {
         is SelectedPeriod.Month -> p.yearMonth.format(monthFormatter).replaceFirstChar { it.uppercase() }
         is SelectedPeriod.AllTime -> "Cała historia (Wszystko)"
+        is SelectedPeriod.Year -> "Rok ${p.year}"
     }
-    val chartEndMonth = (selectedPeriod as? SelectedPeriod.Month)?.yearMonth ?: currentYm
+    val chartEndMonth = when (val period = selectedPeriod) {
+        is SelectedPeriod.Month -> period.yearMonth
+        is SelectedPeriod.Year -> YearMonth.of(period.year, 12)
+        else -> currentYm
+    }
     val monthStats = stats.monthlyHistory.associateBy { it.yearMonth }
     val monthlyBars = (0 until 12).map { index ->
         val month = chartEndMonth.minusMonths((11 - index).toLong())
@@ -93,8 +111,8 @@ fun StatisticsScreen(
         BarEntry(
             label = month.format(DateTimeFormatter.ofPattern("LLL", Locale.forLanguageTag("pl-PL")))
                 .replace(".", "").take(3).replaceFirstChar { it.uppercase() },
-            value = (stat?.workedMinutes ?: 0) / 60f,
-            overtimeValue = (stat?.overtimeMinutes ?: 0) / 60f
+            value = if (showKilometers) (stat?.kilometers ?: 0.0).toFloat() else (stat?.workedMinutes ?: 0) / 60f,
+            overtimeValue = if (showKilometers) 0f else (stat?.overtimeMinutes ?: 0) / 60f
         )
     }
     val weekdayLabels = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
@@ -139,7 +157,7 @@ fun StatisticsScreen(
                             IconButton(onClick = viewModel::selectPreviousMonth) {
                                 Icon(
                                     imageVector = Icons.Default.ChevronLeft,
-                                    contentDescription = "Poprzedni miesiąc",
+                                    contentDescription = if (selectedPeriod is SelectedPeriod.Year) "Poprzedni rok" else "Poprzedni miesiąc",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -160,7 +178,7 @@ fun StatisticsScreen(
                             IconButton(onClick = viewModel::selectNextMonth) {
                                 Icon(
                                     imageVector = Icons.Default.ChevronRight,
-                                    contentDescription = "Następny miesiąc",
+                                    contentDescription = if (selectedPeriod is SelectedPeriod.Year) "Następny rok" else "Następny miesiąc",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -196,6 +214,14 @@ fun StatisticsScreen(
                                     selected = selectedPeriod is SelectedPeriod.AllTime,
                                     onClick = viewModel::selectAllTime,
                                     label = { Text("Wszystko") },
+                                    colors = customChipColors()
+                                )
+                            }
+                            if (distanceEnabled) item {
+                                FilterChip(
+                                    selected = selectedPeriod is SelectedPeriod.Year,
+                                    onClick = viewModel::selectCurrentYear,
+                                    label = { Text("Bieżący rok") },
                                     colors = customChipColors()
                                 )
                             }
@@ -253,6 +279,19 @@ fun StatisticsScreen(
                                 CockpitNumber(overtimeValue, overtimeUnit, "NADGODZINY", if (stats.totalOvertimeMinutes > 0) amberAccent else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
                                 CockpitNumber(averageValue, averageUnit, "ŚREDNIA DŁUGOŚĆ", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                             }
+                            if (distanceEnabled) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(KmFormat.format(stats.totalKilometers), style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.primary)
+                                        Text("KILOMETRY W OKRESIE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(KmFormat.format(stats.allTimeKilometers), style = MaterialTheme.typography.titleLarge, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurface)
+                                        Text("OGÓŁEM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (stats.legsWithoutDistance > 0) Text("${stats.legsWithoutDistance} odcinków bez km", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -278,14 +317,20 @@ fun StatisticsScreen(
                 }
 
                 item {
-                    FormSectionHeader(title = "GODZINY I NADGODZINY · 12 MIESIĘCY")
+                    FormSectionHeader(title = if (showKilometers) "KILOMETRY · 12 MIESIĘCY" else "GODZINY I NADGODZINY · 12 MIESIĘCY")
                     TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (distanceEnabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = !showKilometers, onClick = { showKilometers = false }, label = { Text("Godziny") }, colors = customChipColors())
+                                FilterChip(selected = showKilometers, onClick = { showKilometers = true }, label = { Text("Kilometry") }, colors = customChipColors())
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (showKilometers) Text("■ Kilometry (km)", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall) else {
                                 Text("■ Czas pracy", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                                 Text("■ Nadgodziny (wliczone)", color = overtimeLegendColor, style = MaterialTheme.typography.labelSmall)
+                                }
                             }
-                            BarChart(monthlyBars, modifier = Modifier.fillMaxWidth().height(190.dp))
+                            BarChart(monthlyBars, modifier = Modifier.fillMaxWidth().height(190.dp), unit = if (showKilometers) "km" else "h", accessibilityLabel = if (showKilometers) "Kilometry w miesiącu" else "Godziny i nadgodziny w miesiącu")
                         }
                     }
                 }
@@ -316,7 +361,7 @@ fun StatisticsScreen(
                                 stats.topRoutes.forEachIndexed { index, route ->
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("${index + 1}. ${route.route}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                        Text("${route.count} razy", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                        Text("${route.count} razy" + if (distanceEnabled) " • ${KmFormat.format(route.kilometers)}" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -338,7 +383,7 @@ fun StatisticsScreen(
                                     ) {
                                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Text(m.displayMonth, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-                                            Text("${m.dutiesCount} służb" + if (m.overtimeMinutes > 0) " • +$ot" else "", style = MaterialTheme.typography.labelMedium, color = if (m.overtimeMinutes > 0) amberAccent else MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("${m.dutiesCount} służb" + (if (m.overtimeMinutes > 0) " • +$ot" else "") + (if (distanceEnabled && m.kilometers > 0) " • ${KmFormat.format(m.kilometers)}" else ""), style = MaterialTheme.typography.labelMedium, color = if (m.overtimeMinutes > 0) amberAccent else MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }

@@ -87,6 +87,7 @@ import pl.raillog.app.core.designsystem.component.EmptyStateAction
 import pl.raillog.app.core.designsystem.component.SkeletonCard
 import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.StationKnowledge
 import pl.raillog.app.domain.model.VehicleKnowledge
@@ -101,7 +102,8 @@ fun HistoryScreen(
     onNavigateToCalendar: () -> Unit,
     onNavigateToNewDuty: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
-    animatedVisibilityScope: AnimatedVisibilityScope? = null
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    distanceEnabled: Boolean = false
 ) {
     val currentTab by viewModel.currentTab.collectAsState()
     val filter by viewModel.filterState.collectAsState()
@@ -307,6 +309,8 @@ fun HistoryScreen(
                                 ) {
                                     HistoryDutyItem(
                                         duty = duty,
+                                        kilometers = dutiesState.dutyKilometers[duty.id] ?: 0.0,
+                                        distanceEnabled = distanceEnabled,
                                         onClick = { onNavigateToDutyDetail(duty.id) },
                                         onDelete = { viewModel.deleteDuty(duty) },
                                         sharedTransitionScope = sharedTransitionScope,
@@ -727,7 +731,7 @@ private fun MonthHeader(group: MonthGroup) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "${group.duties.size} służb" + if (group.totalOvertimeMinutes > 0) " • +$overtimeText" else "",
+            text = "${group.duties.size} służb" + (if (group.totalOvertimeMinutes > 0) " • +$overtimeText" else ""),
             style = MaterialTheme.typography.labelMedium,
             color = if (group.totalOvertimeMinutes > 0) amberAccent else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -737,6 +741,8 @@ private fun MonthHeader(group: MonthGroup) {
 @Composable
 private fun HistoryDutyItem(
     duty: Duty,
+    kilometers: Double,
+    distanceEnabled: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
@@ -848,12 +854,16 @@ private fun HistoryDutyItem(
                 if (duty.displayDuration != null) {
                     metaItems.add("Czas: ${duty.displayDuration}")
                 }
-                if (metaItems.isNotEmpty()) {
-                    Text(
-                        text = metaItems.joinToString(" • "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (metaItems.isNotEmpty() || distanceEnabled && kilometers > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (metaItems.isNotEmpty()) Text(
+                            text = metaItems.joinToString(" • "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (distanceEnabled && kilometers > 0) StatusBadge(text = KmFormat.format(kilometers), color = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 val timeRange = if (!duty.startTime.isNullOrBlank() && !duty.endTime.isNullOrBlank()) {
                     "${duty.startTime} — ${duty.endTime}"

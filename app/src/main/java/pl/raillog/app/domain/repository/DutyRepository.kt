@@ -29,7 +29,7 @@ interface DutyRepository {
     fun getRecentVehicles(): Flow<List<String>>
     fun getRecentRoutes(): Flow<List<List<String>>>
     fun getStationSuggestions(prefix: String = ""): Flow<List<String>>
-    fun getStatistics(selectedMonth: YearMonth? = null): Flow<StatisticsData>
+    fun getStatistics(selectedMonth: YearMonth? = null, selectedYear: Int? = null): Flow<StatisticsData>
     fun getStationKnowledge(query: String = ""): Flow<List<StationKnowledge>>
     fun getVehicleKnowledge(query: String = ""): Flow<List<VehicleKnowledge>>
     suspend fun exportCsv(): String

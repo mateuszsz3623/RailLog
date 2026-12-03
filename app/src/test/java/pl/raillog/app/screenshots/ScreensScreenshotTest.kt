@@ -50,6 +50,8 @@ import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.distance.DistanceTotals
+import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.data.repository.DutyRepositoryImpl
 import pl.raillog.app.data.repository.PlanRepositoryImpl
 import pl.raillog.app.domain.model.toDomain
@@ -158,29 +160,33 @@ class ScreensScreenshotTest {
                             onNavigateToNewDuty = {},
                             onNavigateToDutyDetail = {},
                             onSaveFromPlan = {},
-                            onNavigateToSettings = {}
+                            onNavigateToSettings = {},
+                            distanceEnabled = capture.distanceEnabled
                         )
                         ScreenshotScreen.HISTORY -> HistoryScreen(
                             viewModel = historyViewModel,
                             onNavigateToDutyDetail = {},
-                            onNavigateToCalendar = {}
+                            onNavigateToCalendar = {},
+                            distanceEnabled = capture.distanceEnabled
                         )
                         ScreenshotScreen.DETAIL -> DutyDetailScreen(
                             viewModel = detailViewModel,
                             onNavigateBack = {},
-                            onNavigateToEdit = {}
+                            onNavigateToEdit = {},
+                            distanceEnabled = capture.distanceEnabled
                         )
                         ScreenshotScreen.FORM -> DutyFormScreen(
                             viewModel = formViewModel,
                             onNavigateBack = {},
                             onSaveSuccess = {}
                         )
-                        ScreenshotScreen.STATISTICS -> StatisticsScreen(viewModel = statisticsViewModel)
+                        ScreenshotScreen.STATISTICS -> StatisticsScreen(viewModel = statisticsViewModel, distanceEnabled = capture.distanceEnabled)
                         ScreenshotScreen.CALENDAR -> CalendarScreen(
                             viewModel = calendarViewModel,
                             onNavigateBack = {},
                             onNavigateToDutyDetail = {},
-                            onSaveFromPlan = {}
+                            onSaveFromPlan = {},
+                            distanceEnabled = capture.distanceEnabled
                         )
                         ScreenshotScreen.SETTINGS -> SettingsScreen(
                             viewModel = settingsViewModel,
@@ -254,6 +260,44 @@ class ScreensScreenshotTest {
                 if (page < 2) composeRule.onNodeWithTag("onboarding-pager").performTouchInput { swipeLeft() }
             }
         }
+    }
+
+    @Test
+    fun recordsKilometerScreensInBothThemesAndChecksDisabledStart() {
+        for (dark in listOf(false, true)) {
+            for (screen in listOf(ScreenshotScreen.START, ScreenshotScreen.DETAIL, ScreenshotScreen.STATISTICS, ScreenshotScreen.HISTORY, ScreenshotScreen.CALENDAR)) {
+                composeRule.runOnUiThread { request = CaptureRequest(screen, dark, distanceEnabled = true) }
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText(readyText(screen), substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                if (screen == ScreenshotScreen.STATISTICS) {
+                    assertTrue(composeRule.onAllNodesWithText("KILOMETRY W OKRESIE").fetchSemanticsNodes().isNotEmpty())
+                    assertTrue(composeRule.onAllNodesWithText("OGÓŁEM").fetchSemanticsNodes().isNotEmpty())
+                    screenshotFile(screen, dark, variant = "kilometry_summary").apply {
+                        parentFile?.mkdirs()
+                        composeRule.onRoot().captureRoboImage(absolutePath)
+                    }
+                    val list = composeRule.onNodeWithTag("statistics-list")
+                    list.performScrollToIndex(3)
+                    composeRule.onNodeWithText("Kilometry").performClick()
+                    composeRule.waitUntil(10_000) {
+                        composeRule.onAllNodesWithText("KILOMETRY · 12 MIESIĘCY").fetchSemanticsNodes().isNotEmpty()
+                    }
+                    val currentMonthKm = runBlocking { DistanceTotals.forMonth(dutyRepository.getAllDuties().first(), YearMonth.now()).kilometers }
+                    val expectedChartValue = "Gru: ${KmFormat.format(currentMonthKm)}"
+                    assertTrue(composeRule.onAllNodesWithContentDescription(expectedChartValue, substring = true).fetchSemanticsNodes().isNotEmpty())
+                    assertTrue(composeRule.onAllNodesWithContentDescription("Kilometry w miesiącu", substring = true).fetchSemanticsNodes().isNotEmpty())
+                }
+                composeRule.waitForIdle()
+                screenshotFile(screen, dark, variant = if (screen == ScreenshotScreen.STATISTICS) "kilometry_chart" else "kilometry").apply {
+                    parentFile?.mkdirs()
+                    composeRule.onRoot().captureRoboImage(absolutePath)
+                }
+            }
+        }
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark = false, distanceEnabled = false) }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("KILOMETRY").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -714,7 +758,8 @@ class ScreensScreenshotTest {
         val dark: Boolean,
         val empty: Boolean = false,
         val navHost: Boolean = false,
-        val fontScale: Float? = null
+        val fontScale: Float? = null,
+        val distanceEnabled: Boolean = false
     )
 
     private enum class ScreenshotScreen(val fileName: String) {

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.model.DutyFilter
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.StationKnowledge
@@ -46,11 +47,13 @@ data class MonthGroup(
     val yearMonth: String,
     val displayMonth: String,
     val duties: List<Duty>,
-    val totalOvertimeMinutes: Int
+    val totalOvertimeMinutes: Int,
+    val kilometers: Double = 0.0
 )
 
 data class HistoryDutiesState(
     val groups: List<MonthGroup> = emptyList(),
+    val dutyKilometers: Map<Long, Double> = emptyMap(),
     val isLoading: Boolean = true
 )
 
@@ -87,10 +90,11 @@ class HistoryViewModel(
                                 yearMonth = ym,
                                 displayMonth = sample.format(formatter).replaceFirstChar { it.uppercase() },
                                 duties = monthDuties,
-                                totalOvertimeMinutes = monthDuties.sumOf { it.overtimeMinutes }
+                                totalOvertimeMinutes = monthDuties.sumOf { it.overtimeMinutes },
+                                kilometers = DistanceTotals.total(monthDuties).kilometers
                             )
                         }
-                    emit(HistoryDutiesState(groups, isLoading = false))
+                    emit(HistoryDutiesState(groups, duties.associate { it.id to DistanceTotals.forDuty(it).kilometers }, isLoading = false))
                 }
             }
         }

@@ -56,6 +56,7 @@ import pl.raillog.app.core.designsystem.component.charts.Sparkline
 import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.model.PlannedDuty
+import pl.raillog.app.domain.distance.KmFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -66,7 +67,8 @@ fun DashboardScreen(
     onNavigateToNewDuty: (String?) -> Unit,
     onNavigateToDutyDetail: (Long) -> Unit,
     onSaveFromPlan: (Long) -> Unit,
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    distanceEnabled: Boolean = false
 ) {
     val nextPlanned by viewModel.nextPlanned.collectAsState()
     val latestDuty by viewModel.latestDuty.collectAsState()
@@ -104,7 +106,7 @@ fun DashboardScreen(
         if (isLoading || duties.isNotEmpty()) item {
             if (isLoading) SkeletonCard(Modifier.fillMaxWidth(), lines = 3)
             else DashboardKpiRow(statistics.currentMonthDuties, statistics.currentMonthOvertimeMinutes,
-                viewModel.sixMonthWorkedMinutes(statistics))
+                viewModel.sixMonthWorkedMinutes(statistics), dashboardState.currentMonthKilometers, distanceEnabled)
         }
 
         // Primary Hero CTA
@@ -233,7 +235,9 @@ private fun TodayBentoCard(
 private fun DashboardKpiRow(
     currentMonthDuties: Int,
     currentMonthOvertimeMinutes: Int,
-    monthlyMinutes: List<Float>
+    monthlyMinutes: List<Float>,
+    currentMonthKilometers: Double,
+    distanceEnabled: Boolean
 ) {
     val amberAccent = RailLogTheme.extendedColors.chartOvertime
     val (overtimeValue, overtimeUnit) = cockpitHoursMinutes(currentMonthOvertimeMinutes)
@@ -246,6 +250,13 @@ private fun DashboardKpiRow(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("$currentMonthDuties", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
                 Text("SŁUŻBY W MIESIĄCU", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (distanceEnabled) BentoCard(modifier = Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                AnimatedCounter(value = KmFormat.format(currentMonthKilometers), textStyle = MaterialTheme.typography.titleLarge)
+                Text("KILOMETRY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 

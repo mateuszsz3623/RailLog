@@ -70,6 +70,7 @@ import androidx.compose.animation.SharedTransitionScope
 import android.content.Intent
 import pl.raillog.app.domain.model.DutyLeg
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.KmFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -82,7 +83,8 @@ fun DutyDetailScreen(
     onNavigateToDuplicate: (Long) -> Unit = {},
     onDutyDeleted: (Duty) -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
-    animatedVisibilityScope: AnimatedVisibilityScope? = null
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    distanceEnabled: Boolean = false
 ) {
     val detailState by viewModel.detailState.collectAsState()
     val duty = detailState.duty
@@ -121,6 +123,7 @@ fun DutyDetailScreen(
                                 appendLine("Trasa: ${currentDuty.displayRoute}")
                                 appendLine("Pociągi: ${currentDuty.displayTrains}")
                                 append("Pojazdy: ${currentDuty.displayAllVehicles}")
+                                if (distanceEnabled && detailState.distance.kilometers > 0) append("\nKilometry: ${KmFormat.format(detailState.distance.kilometers)}")
                             }
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -322,11 +325,12 @@ fun DutyDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = d.displayRoute,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(d.displayRoute, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (distanceEnabled && detailState.distance.kilometers > 0) {
+                                        Text("Razem: ${KmFormat.format(detailState.distance.kilometers)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(14.dp))
 
@@ -343,7 +347,8 @@ fun DutyDetailScreen(
                                             index = index,
                                             leg = leg,
                                             fallbackVehicle = d.displayVehicle,
-                                            isLast = index == d.legs.size - 1
+                                            isLast = index == d.legs.size - 1,
+                                            distanceText = if (distanceEnabled) d.legs[index].distanceKm?.let(KmFormat::format) else null
                                         )
                                     }
                                 }
@@ -472,7 +477,8 @@ private fun LegTimelineItem(
     index: Int,
     leg: DutyLeg,
     fallbackVehicle: String,
-    isLast: Boolean
+    isLast: Boolean,
+    distanceText: String? = null
 ) {
     Row(
         modifier = Modifier
@@ -533,6 +539,10 @@ private fun LegTimelineItem(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (distanceText != null) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(distanceText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
 
             // Locomotive assigned to this specific leg
             val legVehicle = if (leg.displayVehicle != "—") leg.displayVehicle else fallbackVehicle

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.raillog.app.core.designsystem.RailLogMotion
 import pl.raillog.app.core.designsystem.RailLogTheme
+import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.core.designsystem.MonoFamily
 import java.time.LocalDate
 import java.time.Year
@@ -42,14 +43,17 @@ import java.util.Locale
 data class BarEntry(val label: String, val value: Float, val overtimeValue: Float = 0f)
 
 @Composable
-fun BarChart(bars: List<BarEntry>, modifier: Modifier = Modifier.fillMaxWidth().height(220.dp)) {
+fun BarChart(bars: List<BarEntry>, modifier: Modifier = Modifier.fillMaxWidth().height(220.dp), unit: String? = null, accessibilityLabel: String = "Wykres słupkowy") {
     val colors = androidx.compose.material3.MaterialTheme.colorScheme
     val extended = RailLogTheme.extendedColors
     val maximum = bars.maxOfOrNull { it.value.takeIf(Float::isFinite)?.coerceAtLeast(0f) ?: 0f } ?: 0f
     val progress = remember { Animatable(0f) }
     LaunchedEffect(bars) { progress.animateTo(1f, tween(650, easing = RailLogMotion.emphasized)) }
     val textMeasurer = rememberTextMeasurer()
-    val summary = if (bars.isEmpty()) "Wykres słupkowy, brak danych" else "Wykres słupkowy: " + bars.joinToString { "${it.label}: ${it.value.coerceAtLeast(0f).toInt()}" }
+    val summary = if (bars.isEmpty()) "$accessibilityLabel, brak danych" else "$accessibilityLabel${unit?.let { ", jednostka $it"}.orEmpty()}: " + bars.joinToString { bar ->
+        val value = bar.value.coerceAtLeast(0f)
+        "${bar.label}: ${if (unit == "km") KmFormat.format(value.toDouble()) else "${value.toInt()}${unit?.let { u -> " $u" }.orEmpty()}"}"
+    }
     Canvas(modifier.semantics { contentDescription = summary }) {
         val labelHeight = 24.dp.toPx()
         val top = 8.dp.toPx()
