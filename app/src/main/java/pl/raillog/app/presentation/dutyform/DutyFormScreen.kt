@@ -790,28 +790,6 @@ private fun LegInputCard(
                 }
             }
 
-            if (distanceEnabled) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = leg.distanceKm,
-                    onValueChange = onDistanceChange,
-                    label = { Text("Kilometry") },
-                    placeholder = { Text("np. 48,5") },
-                    suffix = { Text("km") },
-                    modifier = Modifier.fillMaxWidth(if (largeText) 1f else 0.45f),
-                    singleLine = true,
-                    isError = distanceError != null,
-                    supportingText = {
-                        when {
-                            distanceError != null -> Text(distanceError)
-                            leg.distanceFromMemory -> Text("z pamięci trasy")
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    colors = customTextFieldColors()
-                )
-            }
-
             Spacer(modifier = Modifier.height(10.dp))
 
             // Start & End Stations
@@ -872,7 +850,10 @@ private fun LegInputCard(
                     placeholder = { Text("np. EU160-025") },
                     modifier = Modifier.weight(1.2f),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = if (distanceEnabled) ImeAction.Next else ImeAction.Done
+                    ),
                     colors = customTextFieldColors()
                 )
             }
@@ -906,6 +887,28 @@ private fun LegInputCard(
                         )
                     }
                 }
+            }
+
+            if (distanceEnabled) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = leg.distanceKm,
+                    onValueChange = onDistanceChange,
+                    label = { Text("Kilometry") },
+                    placeholder = { Text("np. 48,5") },
+                    suffix = { Text("km") },
+                    modifier = Modifier.fillMaxWidth(if (largeText) 1f else 0.45f),
+                    singleLine = true,
+                    isError = distanceError != null,
+                    supportingText = {
+                        when {
+                            distanceError != null -> Text(distanceError)
+                            leg.distanceFromMemory -> Text("z pamięci trasy")
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    colors = customTextFieldColors()
+                )
             }
         }
     }

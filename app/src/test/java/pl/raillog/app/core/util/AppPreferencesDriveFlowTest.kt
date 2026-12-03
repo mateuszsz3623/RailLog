@@ -55,4 +55,21 @@ class AppPreferencesDriveFlowTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(5678L, settingsPreferences.planLinkSnapshotFlow.value.lastRefreshAt)
     }
+
+    @Test
+    fun distancePreferenceDefaultsToTrueAndPersistsBothValuesAcrossInstances() {
+        val preferences = AppPreferences(context)
+        assertEquals(true, preferences.distanceEnabled)
+        assertEquals(true, preferences.distanceEnabledFlow.value)
+
+        preferences.distanceEnabled = false
+        val restoredFalse = AppPreferences(context)
+        assertEquals(false, restoredFalse.distanceEnabled)
+        assertEquals(false, restoredFalse.distanceEnabledFlow.value)
+
+        restoredFalse.distanceEnabled = true
+        val restoredTrue = AppPreferences(context)
+        assertEquals(true, restoredTrue.distanceEnabled)
+        assertEquals(true, restoredTrue.distanceEnabledFlow.value)
+    }
 }

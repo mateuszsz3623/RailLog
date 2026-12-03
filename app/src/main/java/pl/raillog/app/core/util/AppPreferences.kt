@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
-    private val _distanceEnabled = MutableStateFlow(preferences.getBoolean(KEY_DISTANCE_ENABLED, false))
+    private val _distanceEnabled = MutableStateFlow(readDistanceEnabled())
     val distanceEnabledFlow: StateFlow<Boolean> = _distanceEnabled.asStateFlow()
     private val _hiddenYearReview = MutableStateFlow(readHiddenYearReview())
     val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
@@ -121,7 +121,7 @@ class AppPreferences(context: Context) {
     }
 
     var distanceEnabled: Boolean
-        get() = preferences.getBoolean(KEY_DISTANCE_ENABLED, false)
+        get() = readDistanceEnabled()
         set(value) {
             preferences.edit().putBoolean(KEY_DISTANCE_ENABLED, value).apply()
             _distanceEnabled.value = value
@@ -139,6 +139,9 @@ class AppPreferences(context: Context) {
     private fun readHiddenYearReview(): Int? =
         preferences.getInt(KEY_HIDDEN_YEAR_REVIEW, NO_HIDDEN_YEAR_REVIEW)
             .takeUnless { it == NO_HIDDEN_YEAR_REVIEW }
+
+    private fun readDistanceEnabled(): Boolean =
+        preferences.getBoolean(KEY_DISTANCE_ENABLED, DEFAULT_DISTANCE_ENABLED)
 
     var onboardingDone: Boolean
         get() = preferences.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -252,6 +255,7 @@ class AppPreferences(context: Context) {
         private const val KEY_MONTHLY_REPORT_PERSON_NAME = "monthly_report_person_name"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DISTANCE_ENABLED = "distance_enabled"
+        private const val DEFAULT_DISTANCE_ENABLED = true
         private const val KEY_HIDDEN_YEAR_REVIEW = "hidden_year_review"
         private const val NO_HIDDEN_YEAR_REVIEW = Int.MIN_VALUE
     }
