@@ -9,9 +9,7 @@ To materiał roboczy do ręcznego wprowadzenia i weryfikacji w Play Console. Odp
 - Docelowi odbiorcy: **18 lat i więcej**; nie kierować aplikacji do dzieci.
 - Reklamy: **Nie**.
 - Konto RailLog: **Nie**; aplikacja nie tworzy kont.
-- URL polityki prywatności: `https://github.com/mateuszsz3623/RailLog/blob/main/docs/polityka-prywatnosci.md`
-- Ten adres zwraca obecnie 404, ponieważ plik nie jest jeszcze na `main`. Po scaleniu wymagana jest kontrola, że adres jest publicznie dostępny, bez logowania, globalnie i prezentuje czytelną stronę. Nie zmieniaj adresu aplikacji.
-- Link z publicznego commitu/gałęzi może tymczasowo służyć do formularza Play, jeśli anonimowy dostęp został sprawdzony. Nie traktuj GitHuba jako docelowej strony polityki dla produkcyjnej weryfikacji marki OAuth: Google wymaga strony aplikacji w zweryfikowanej domenie właściciela oraz polityki w tej samej domenie. To odrębna decyzja wdrożeniowa; obecne zadanie nie zmienia `AppLinks` ani hostingu.
+- URL polityki prywatności: `https://nivemi.pl/raillog/polityka-prywatnosci/`
 
 ## Klasyfikacja treści i IARC
 

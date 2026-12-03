@@ -46,7 +46,7 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val pages = listOf(
         OnboardingPage(Icons.Default.Train, "Twój dziennik służb", "Zapisuj trasy, pociągi i pojazdy. Każda służba zajmuje około 20 sekund."),
-        OnboardingPage(Icons.Default.Lock, "Twoje dane, Twoja decyzja", "Wszystko zostaje na telefonie. Chmurę włączasz samodzielnie. Bez reklam i śledzenia."),
+        OnboardingPage(Icons.Default.Lock, "Twoje dane, Twoja decyzja", "Dziennik zapisuje się na telefonie. Kopia systemowa zależy od ustawień Androida. W wersji z Google Play RailLog automatycznie sprawdza aktualizacje."),
         OnboardingPage(Icons.Default.CalendarMonth, "Zacznij", "Wczytaj swój plan służb albo od razu zapisz pierwszą służbę.")
     )
 

@@ -96,7 +96,6 @@ import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.core.util.GOOGLE_PLAY_MARKET_URL
 import pl.raillog.app.core.util.GOOGLE_PLAY_WEB_URL
-import pl.raillog.app.core.util.PRIVACY_POLICY_URL
 import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
 import pl.raillog.app.core.calendar.CalendarSync
@@ -833,7 +832,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Bez kont, reklam i śledzenia. Dane są na Twoim telefonie. Internet jest używany tylko w funkcjach, które sam włączysz: kopia na Dysku Google, plan z linku, aktualizacje z Google Play.",
+                            text = "RailLog nie wymaga konta ani nie wyświetla reklam. Wpisy są domyślnie na urządzeniu. Kopia systemowa zależy od ustawień Androida. Kopię JSON możesz udostępnić ręcznie. Kopię na Dysku Google i odświeżanie planu z podanego linku możesz włączyć w Ustawieniach. W wersji z Google Play RailLog automatycznie sprawdza aktualizacje.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

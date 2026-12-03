@@ -144,8 +144,10 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                 "RailLog to dziennik służby dla maszynistów. Służbę zapisujesz w kilkanaście sekund: " +
                     "trasę, pociągi, pojazdy, godziny i nadgodziny. Potem wszystko masz pod ręką: " +
                     "historię, kalendarz, statystyki i podsumowanie roku.\n\n" +
-                    "Twoje dane zostają na Twoim telefonie. Chmurę, na przykład kopię na Dysku Google, " +
-                    "włączasz tylko wtedy, gdy sam tego chcesz. Bez reklam i bez śledzenia.",
+                "Twoje wpisy i ustawienia są domyślnie na urządzeniu. Kopia systemowa zależy od ustawień Androida. " +
+                    "Kopię JSON możesz udostępnić ręcznie. Kopię na Dysku Google i odświeżanie planu z linku " +
+                    "możesz włączyć w Ustawieniach. W wersji z Google Play RailLog automatycznie sprawdza aktualizacje. " +
+                    "Aplikacja nie wymaga konta, nie wyświetla reklam i nie używa własnego serwera ani analityki.",
                 style = MaterialTheme.typography.bodyMedium
             )
             HeroCard(Modifier.fillMaxWidth()) {

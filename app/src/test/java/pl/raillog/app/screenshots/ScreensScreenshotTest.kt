@@ -52,6 +52,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlinx.coroutines.runBlocking
@@ -1075,6 +1076,21 @@ class ScreensScreenshotTest {
                 composeRule.onAllNodesWithText("Napisz do nas").fetchSemanticsNodes().isEmpty()
             }
         }
+    }
+
+    @Test
+    fun privacyPolicyLinkOpensPublicUrl() {
+        composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.ABOUT, dark = false) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Polityka prywatności").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Polityka prywatności").performScrollTo()
+        composeRule.onNodeWithText("Polityka prywatności").performClick()
+
+        val launchedIntent = shadowOf(composeRule.activity).nextStartedActivity
+            ?: error("Kliknięcie linku nie uruchomiło Intenta")
+        assertEquals(Intent.ACTION_VIEW, launchedIntent.action)
+        assertEquals("https://nivemi.pl/raillog/polityka-prywatnosci/", launchedIntent.dataString)
     }
 
     @Test
