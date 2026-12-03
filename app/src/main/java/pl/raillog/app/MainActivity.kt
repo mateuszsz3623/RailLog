@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
         if (deepLinkIntent != null) setIntent(Intent())
         enableEdgeToEdge()
 
+        (application as RailLogApplication).requestReminderRefresh()
+
         val repository = (application as RailLogApplication).dutyRepository
         val planRepository = (application as RailLogApplication).planRepository
         val themePreferences = ThemePreferences(this)

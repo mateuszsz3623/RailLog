@@ -686,7 +686,7 @@ class ScreensScreenshotTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("WYGLĄD").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("settings-list").performScrollToIndex(4)
+        composeRule.onNodeWithTag("settings-list").performScrollToIndex(6)
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Licencje open source").fetchSemanticsNodes().isNotEmpty()
         }

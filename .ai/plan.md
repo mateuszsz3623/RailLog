@@ -179,7 +179,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `RailLogNavHost.kt`, `Screen.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `res/xml/shortcuts.xml`, `res/drawable/ic_shortcut_*.xml`.
   Gotowe: build zielony, test jednostkowy parsowania argumentów linku (jeśli logika jest wydzielona). Sprawdź: S.
 
-- [ ] **3.2 Przypomnienia** [Sonnet]
+- [x] **3.2 Przypomnienia** [Sonnet]
   Dodaj WorkManager. `core/reminder/ReminderTimeCalculator.kt` to czysta funkcja: najbliższy termin = koniec najbliższej przyszłej służby z planu + 15 min, a w trybie codziennym najbliższa godzina HH:MM. `ReminderScheduler` (unikalne zadanie `REPLACE`) wywołuj po starcie aplikacji, imporcie planu, zapisie służby i zmianie ustawień. `ReminderWorker`: jeśli dla daty z planu nie ma zapisanej służby, pokaż powiadomienie „Zapisz służbę <nazwa>" z akcją (PendingIntent z deep linkiem `raillog://new?plannedId=`), potem zaplanuj kolejne. Kanał „Przypomnienia". Uprawnienie `POST_NOTIFICATIONS` w manifeście, a prośba o nie przy włączaniu przełącznika w Ustawieniach. Ustawienia: przełącznik „Przypominaj po służbie z planu", przełącznik „Codzienne przypomnienie" + wybór godziny (domyślnie 21:00). Wartości w `AppPreferences`.
   Pliki: nowy `core/reminder/*`, `AndroidManifest.xml`, `RailLogApplication.kt`, `presentation/settings/*`, miejsca zapisu i importu (ViewModel lub repozytorium), `libs.versions.toml`, `app/build.gradle.kts`, test `ReminderTimeCalculatorTest.kt`.
   Gotowe: testy terminów zielone (służba przez północ, brak planu, tryb codzienny). Sprawdź: S.

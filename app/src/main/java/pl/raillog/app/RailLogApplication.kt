@@ -1,6 +1,10 @@
 package pl.raillog.app
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import pl.raillog.app.core.reminder.ReminderScheduler
 import pl.raillog.app.core.database.RailLogDatabase
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.data.repository.DutyRepositoryImpl
@@ -8,8 +12,20 @@ import pl.raillog.app.data.repository.PlanRepositoryImpl
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class RailLogApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun requestReminderRefresh() {
+        applicationScope.launch { runCatching { pl.raillog.app.core.reminder.ReminderScheduler(this@RailLogApplication).refresh() } }
+    }
+
+
+    companion object { const val REMINDER_CHANNEL_ID = "raillog_reminders" }
 
     lateinit var database: RailLogDatabase
         private set
@@ -22,6 +38,11 @@ class RailLogApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(REMINDER_CHANNEL_ID, "Przypomnienia", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
         database = RailLogDatabase.getDatabase(this)
         dutyRepository = DutyRepositoryImpl(database.dutyDao(), AutoBackupStore(File(filesDir, "auto_backup")))
         planRepository = PlanRepositoryImpl(database.plannedDutyDao())

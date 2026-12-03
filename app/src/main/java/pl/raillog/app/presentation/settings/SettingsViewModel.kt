@@ -37,10 +37,35 @@ data class PlanInfo(val count: Int, val from: LocalDate, val to: LocalDate)
 class SettingsViewModel(
     private val repository: DutyRepository,
     private val planRepository: PlanRepository,
-    private val appPreferences: AppPreferences
+    private val appPreferences: AppPreferences,
+    private val requestReminderRefresh: () -> Unit = {}
 ) : ViewModel() {
 
     val distanceEnabled = appPreferences.distanceEnabledFlow
+    private val _afterDutyReminder = MutableStateFlow(appPreferences.afterDutyReminderEnabled)
+    val afterDutyReminder: StateFlow<Boolean> = _afterDutyReminder.asStateFlow()
+    private val _dailyReminder = MutableStateFlow(appPreferences.dailyReminderEnabled)
+    val dailyReminder: StateFlow<Boolean> = _dailyReminder.asStateFlow()
+    private val _dailyTime = MutableStateFlow(appPreferences.dailyReminderTime)
+    val dailyTime: StateFlow<String> = _dailyTime.asStateFlow()
+
+    fun setAfterDutyReminder(enabled: Boolean) {
+        appPreferences.afterDutyReminderEnabled = enabled
+        _afterDutyReminder.value = enabled
+        refreshReminders()
+    }
+    fun setDailyReminder(enabled: Boolean) {
+        appPreferences.dailyReminderEnabled = enabled
+        _dailyReminder.value = enabled
+        refreshReminders()
+    }
+    fun setDailyTime(value: String) {
+        appPreferences.dailyReminderTime = value
+        _dailyTime.value = value
+        refreshReminders()
+    }
+    private fun refreshReminders() { requestReminderRefresh() }
+
     private val _backfillPreview = MutableStateFlow<BackfillResult?>(null)
     val backfillPreview: StateFlow<BackfillResult?> = _backfillPreview.asStateFlow()
 
@@ -109,6 +134,7 @@ class SettingsViewModel(
             try {
                 val events = withContext(Dispatchers.Default) { IcsParser.parse(icsText) }
                 val summary = planRepository.importPlan(events)
+                refreshReminders()
                 val message = if (summary == null) {
                     "W pliku nie znaleziono służb z godzinami"
                 } else {
@@ -131,6 +157,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             try {
                 planRepository.clearPlan()
+                refreshReminders()
                 _events.emit(SettingsEvent.ShowMessage("Plan służb wyczyszczony"))
             } catch (e: CancellationException) {
                 throw e
@@ -270,11 +297,12 @@ class SettingsViewModel(
     class Factory(
         private val repository: DutyRepository,
         private val planRepository: PlanRepository,
-        private val appPreferences: AppPreferences
+        private val appPreferences: AppPreferences,
+        private val requestReminderRefresh: () -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, planRepository, appPreferences) as T
+            return SettingsViewModel(repository, planRepository, appPreferences, requestReminderRefresh) as T
         }
     }
 }

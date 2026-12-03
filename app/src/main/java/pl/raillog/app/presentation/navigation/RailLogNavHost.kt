@@ -120,6 +120,9 @@ fun RailLogNavHost(
     onThemeModeChanged: (AppThemeMode) -> Unit
 ) {
     val context = LocalContext.current
+    val requestReminderRefresh = remember(context) {
+        (context.applicationContext as? pl.raillog.app.RailLogApplication)?.let { app -> { app.requestReminderRefresh() } } ?: {}
+    }
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
     val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
@@ -356,7 +359,7 @@ fun RailLogNavHost(
 
             // Settings
             composable(Screen.Settings.route) {
-                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository, preferences))
+                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository, preferences, requestReminderRefresh))
                 SettingsScreen(
                     viewModel = vm,
                     themeMode = themeMode,
@@ -432,7 +435,7 @@ fun RailLogNavHost(
                 } else null
 
                 val vm: DutyFormViewModel = viewModel(
-                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId, preferences)
+                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId, preferences, requestReminderRefresh)
                 )
 
                 DutyFormScreen(

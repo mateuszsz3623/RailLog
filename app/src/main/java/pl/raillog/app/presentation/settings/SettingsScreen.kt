@@ -1,6 +1,11 @@
 package pl.raillog.app.presentation.settings
 
 import android.content.Context
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
+import android.app.TimePickerDialog
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -110,6 +115,25 @@ fun SettingsScreen(
     val autoBackupInfo by viewModel.autoBackupInfo.collectAsState()
     val planInfo by viewModel.planInfo.collectAsState()
     val distanceEnabled by viewModel.distanceEnabled.collectAsState()
+    val afterDutyReminder by viewModel.afterDutyReminder.collectAsState()
+    val dailyReminder by viewModel.dailyReminder.collectAsState()
+    val dailyTime by viewModel.dailyTime.collectAsState()
+    var pendingReminderOption by remember { mutableStateOf<String?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val option = pendingReminderOption
+        pendingReminderOption = null
+        if (granted && option == "after") viewModel.setAfterDutyReminder(true)
+        else if (granted && option == "daily") viewModel.setDailyReminder(true)
+        else Toast.makeText(context, "Zezwól na powiadomienia w ustawieniach telefonu, aby otrzymywać przypomnienia", Toast.LENGTH_LONG).show()
+    }
+    fun requestReminderPermission(option: String, enabled: Boolean) {
+        if (!enabled) {
+            if (option == "after") viewModel.setAfterDutyReminder(false) else viewModel.setDailyReminder(false)
+        } else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingReminderOption = option
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (option == "after") viewModel.setAfterDutyReminder(true) else viewModel.setDailyReminder(true)
+    }
     val backfillPreview by viewModel.backfillPreview.collectAsState()
 
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
@@ -365,6 +389,25 @@ fun SettingsScreen(
                             TextButton(onClick = { showClearPlanDialog = true }) {
                                 Text("WYCZYŚĆ PLAN", color = MaterialTheme.colorScheme.error)
                             }
+                        }
+                    }
+                }
+            }
+
+            // Sekcja przypomnień tuż za planem
+            item {
+                FormSectionHeader(title = "PRZYPOMNIENIA")
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        ReminderSwitchRow("Przypominaj po służbie z planu", afterDutyReminder) { requestReminderPermission("after", it) }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ReminderSwitchRow("Codzienne przypomnienie", dailyReminder) { requestReminderPermission("daily", it) }
+                        if (dailyReminder) {
+                            TextButton(onClick = {
+                                val parts = dailyTime.split(":")
+                                TimePickerDialog(context, { _, hour, minute -> viewModel.setDailyTime("%02d:%02d".format(hour, minute)) },
+                                    parts.getOrNull(0)?.toIntOrNull() ?: 21, parts.getOrNull(1)?.toIntOrNull() ?: 0, true).show()
+                            }) { Text("Godzina: $dailyTime") }
                         }
                     }
                 }
@@ -938,5 +981,17 @@ private fun shareContent(context: Context, content: String, mimeType: String, fi
         context.startActivity(Intent.createChooser(intent, "Udostępnij lub zapisz plik"))
     } catch (e: Exception) {
         Toast.makeText(context, "Nie udało się udostępnić pliku: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+    }
+}
+
+
+@Composable
+private fun ReminderSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+    ) {
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

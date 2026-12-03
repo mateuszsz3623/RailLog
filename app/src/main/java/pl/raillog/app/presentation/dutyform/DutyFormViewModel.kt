@@ -106,7 +106,8 @@ class DutyFormViewModel(
     private val plannedId: Long = 0L,
     private val initialDate: LocalDate? = null,
     private val duplicateId: Long = 0L,
-    private val preferences: AppPreferences? = null
+    private val preferences: AppPreferences? = null,
+    private val requestReminderRefresh: () -> Unit = {}
 ) : ViewModel() {
 
     private val draftJson = Json { ignoreUnknownKeys = true }
@@ -514,6 +515,7 @@ class DutyFormViewModel(
                 )
 
                 repository.saveDuty(duty)
+                requestReminderRefresh()
                 // Zapisane: szkic nie jest już potrzebny
                 draftEnabled = false
                 savedStateHandle.remove<String>(KEY_DRAFT)
@@ -541,10 +543,11 @@ class DutyFormViewModel(
             plannedId: Long = 0L,
             initialDate: LocalDate? = null,
             duplicateId: Long = 0L,
-            preferences: AppPreferences? = null
+            preferences: AppPreferences? = null,
+            requestReminderRefresh: () -> Unit = {}
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate, duplicateId, preferences)
+                DutyFormViewModel(repository, planRepository, createSavedStateHandle(), dutyId, prefilledVehicle, plannedId, initialDate, duplicateId, preferences, requestReminderRefresh)
             }
         }
     }
