@@ -1,6 +1,7 @@
 package pl.raillog.app.presentation.navigation
 
 import android.view.HapticFeedbackConstants
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -70,6 +71,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import pl.raillog.app.core.designsystem.AppThemeMode
@@ -113,6 +115,8 @@ fun RailLogNavHost(
     planRepository: PlanRepository,
     themeMode: AppThemeMode,
     appPreferences: AppPreferences? = null,
+    deepLinkIntent: Intent? = null,
+    onDeepLinkHandled: () -> Unit = {},
     onThemeModeChanged: (AppThemeMode) -> Unit
 ) {
     val context = LocalContext.current
@@ -154,6 +158,15 @@ fun RailLogNavHost(
     }
 
     val navController = rememberNavController()
+    LaunchedEffect(deepLinkIntent) {
+        deepLinkIntent?.let { intent ->
+            val navigationIntent = Intent(intent).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            )
+            navController.handleDeepLink(navigationIntent)
+            onDeepLinkHandled()
+        }
+    }
     LaunchedEffect(pendingDestination) {
         pendingDestination?.let { destination ->
             navController.navigate(destination) { launchSingleTop = true }
@@ -333,7 +346,10 @@ fun RailLogNavHost(
             }
 
             // Statistics
-            composable(Screen.Statistics.route) {
+            composable(
+                Screen.Statistics.route,
+                deepLinks = listOf(navDeepLink { uriPattern = Screen.Statistics.deepLink })
+            ) {
                 val vm: StatisticsViewModel = viewModel(factory = StatisticsViewModel.Factory(repository, planRepository))
                 StatisticsScreen(viewModel = vm, distanceEnabled = distanceEnabled)
             }
@@ -351,7 +367,10 @@ fun RailLogNavHost(
             }
 
             // Calendar
-            composable(Screen.Calendar.route) {
+            composable(
+                Screen.Calendar.route,
+                deepLinks = listOf(navDeepLink { uriPattern = Screen.Calendar.deepLink })
+            ) {
                 val vm: CalendarViewModel = viewModel(factory = CalendarViewModel.Factory(repository, planRepository))
                 CalendarScreen(
                     viewModel = vm,
@@ -372,6 +391,10 @@ fun RailLogNavHost(
             // Duty Form (New & Edit)
             composable(
                 route = Screen.DutyForm.route,
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = Screen.DutyForm.deepLink },
+                    navDeepLink { uriPattern = Screen.DutyForm.deepLinkWithArguments }
+                ),
                 arguments = listOf(
                     navArgument("dutyId") {
                         type = NavType.LongType

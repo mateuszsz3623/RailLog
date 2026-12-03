@@ -118,7 +118,7 @@ class DutyFormViewModel(
         } else {
             listOf(LegFormState())
         },
-        date = if (initialDutyId == 0L && plannedId == 0L) initialDate ?: LocalDate.now() else LocalDate.now()
+        date = if (initialDutyId == 0L) initialDate ?: LocalDate.now() else LocalDate.now()
     )
 
     // Stan początkowy (po wczytaniu z bazy / prefill) do wykrywania niezapisanych zmian

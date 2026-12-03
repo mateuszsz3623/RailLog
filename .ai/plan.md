@@ -174,7 +174,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 3 — Widżet, przypomnienia, skróty
 
-- [ ] **3.1 Głębokie linki i skróty** [Sonnet]
+- [x] **3.1 Głębokie linki i skróty** [Sonnet]
   W NavHost dodaj `navDeepLink`: `raillog://new?date={date}&plannedId={plannedId}` (formularz), `raillog://calendar`, `raillog://statistics`. **Bez** publicznego intent-filtra w manifeście: linki uruchamiają jawne intenty do `MainActivity` z `data`. Dodaj `res/xml/shortcuts.xml` ze statycznymi skrótami „Nowa służba", „Kalendarz", „Statystyki" (ikony wektorowe) i `meta-data android.app.shortcuts` w manifeście. Obsługa `onNewIntent` (`navController.handleDeepLink`).
   Pliki: `RailLogNavHost.kt`, `Screen.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `res/xml/shortcuts.xml`, `res/drawable/ic_shortcut_*.xml`.
   Gotowe: build zielony, test jednostkowy parsowania argumentów linku (jeśli logika jest wydzielona). Sprawdź: S.

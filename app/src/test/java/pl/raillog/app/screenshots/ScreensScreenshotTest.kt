@@ -1,7 +1,9 @@
 package pl.raillog.app.screenshots
 
 import android.app.Application
+import android.content.Intent
 import android.content.Context
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -149,7 +151,14 @@ class ScreensScreenshotTest {
                     LocalDensity provides Density(density.density, capture.fontScale ?: density.fontScale)
                 ) {
                 if (capture.navHost) {
-                    RailLogNavHost(dutyRepository, planRepository, AppThemeMode.LIGHT) {}
+                    RailLogNavHost(
+                        dutyRepository,
+                        planRepository,
+                        AppThemeMode.LIGHT,
+                        appPreferences = appPreferences,
+                        deepLinkIntent = capture.deepLinkIntent,
+                        onDeepLinkHandled = { request = request.copy(deepLinkIntent = null) }
+                    ) {}
                 } else Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -528,6 +537,89 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun explicitNewDutyDeepLinkOpensFormAndBackReturnsToStart() = runBlocking {
+        AppPreferences(ApplicationProvider.getApplicationContext()).onboardingDone = true
+        fun open(uri: String) {
+            composeRule.runOnUiThread {
+                request = request.copy(deepLinkIntent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+            }
+        }
+        composeRule.runOnUiThread {
+            request = CaptureRequest(
+                ScreenshotScreen.START,
+                dark = false,
+                navHost = true,
+                deepLinkIntent = Intent(Intent.ACTION_VIEW, Uri.parse("raillog://new"))
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Nowa Służba", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Start", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val linkedDate = java.time.LocalDate.now().plusDays(11)
+        open("raillog://new?date=$linkedDate&plannedId=17")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(
+                linkedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl")))
+                    .replaceFirstChar { it.uppercase() },
+                substring = true
+            )
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Start", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val plannedDate = java.time.LocalDate.now().plusDays(4)
+        val plannedStart = plannedDate.atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        database.plannedDutyDao().insertAll(
+            listOf(
+                PlannedDutyEntity(
+                    uid = "deep-link-plan",
+                    code = "135",
+                    kind = "SLUZBA",
+                    date = plannedDate,
+                    startAt = plannedStart,
+                    endAt = plannedStart + 8 * 60 * 60 * 1000,
+                    importedAt = System.currentTimeMillis()
+                )
+            )
+        )
+        val plannedId = database.plannedDutyDao().getAll().first().single { it.uid == "deep-link-plan" }.id
+        open("raillog://new?plannedId=$plannedId")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(
+                plannedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl")))
+                    .replaceFirstChar { it.uppercase() },
+                substring = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Start", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        open("raillog://calendar")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Kalendarz Służb", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Start", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        open("raillog://statistics")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Statystyki Pracy", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
     fun onboardingCreateActionLeavesDashboardUnderFormAndPersistsCompletion() = runBlocking {
         database.dutyDao().deleteAllDuties()
         val preferences = AppPreferences(ApplicationProvider.getApplicationContext()).apply { onboardingDone = false }
@@ -759,7 +851,8 @@ class ScreensScreenshotTest {
         val empty: Boolean = false,
         val navHost: Boolean = false,
         val fontScale: Float? = null,
-        val distanceEnabled: Boolean = false
+        val distanceEnabled: Boolean = false,
+        val deepLinkIntent: Intent? = null
     )
 
     private enum class ScreenshotScreen(val fileName: String) {
