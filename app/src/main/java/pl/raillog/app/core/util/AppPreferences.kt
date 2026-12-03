@@ -14,6 +14,27 @@ class AppPreferences(context: Context) {
     val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
     private val _driveLastBackupAt = MutableStateFlow(preferences.getLong("drive_last_backup_at", 0L))
     val driveLastBackupAtFlow: StateFlow<Long> = _driveLastBackupAt.asStateFlow()
+    var calendarId: Long
+        get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getLong("calendar_id", -1L) }
+        set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putLong("calendar_id", value).apply() } }
+    var calendarPlanEnabled: Boolean
+        get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getBoolean("calendar_plan_enabled", false) }
+        set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putBoolean("calendar_plan_enabled", value).apply() } }
+    var calendarDutiesEnabled: Boolean
+        get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getBoolean("calendar_duties_enabled", false) }
+        set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putBoolean("calendar_duties_enabled", value).apply() } }
+
+    data class CalendarSyncSettings(val calendarId: Long, val planEnabled: Boolean, val dutiesEnabled: Boolean)
+    fun calendarSyncSettings(): CalendarSyncSettings = synchronized(CALENDAR_CONFIG_LOCK) {
+        CalendarSyncSettings(preferences.getLong("calendar_id", -1L),
+            preferences.getBoolean("calendar_plan_enabled", false),
+            preferences.getBoolean("calendar_duties_enabled", false))
+    }
+    fun disableCalendarSyncIfSelected(calendarId: Long): Boolean = synchronized(CALENDAR_CONFIG_LOCK) {
+        if (preferences.getLong("calendar_id", -1L) != calendarId) return@synchronized false
+        preferences.edit().putBoolean("calendar_plan_enabled", false).putBoolean("calendar_duties_enabled", false).apply()
+        true
+    }
 
     private val driveLastBackupListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
             if (key == "drive_last_backup_at") _driveLastBackupAt.value = shared.getLong(key, 0L)
@@ -123,6 +144,7 @@ class AppPreferences(context: Context) {
     }
 
     companion object {
+        private val CALENDAR_CONFIG_LOCK = Any()
         private const val KEY_DELIVERED_REMINDERS = "delivered_reminder_notifications"
         private const val MAX_REMINDER_KEYS = 50
         private const val KEY_AFTER_DUTY_REMINDER = "after_duty_reminder"

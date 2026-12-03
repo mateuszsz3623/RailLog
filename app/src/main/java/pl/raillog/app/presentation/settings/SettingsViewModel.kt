@@ -22,6 +22,8 @@ import pl.raillog.app.core.drive.DriveBackupWorker
 import pl.raillog.app.core.drive.DriveBackupPolicy
 import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
+import pl.raillog.app.core.calendar.CalendarSync
+import pl.raillog.app.core.calendar.WritableCalendar
 import android.content.Context
 import pl.raillog.app.domain.distance.BackfillResult
 import pl.raillog.app.domain.repository.AutoBackupInfo
@@ -61,6 +63,16 @@ class SettingsViewModel(
     val driveFiles: StateFlow<List<DriveFile>> = _driveFiles.asStateFlow()
     private val _driveFilesLoading = MutableStateFlow(false)
     val driveFilesLoading: StateFlow<Boolean> = _driveFilesLoading.asStateFlow()
+    private val _calendars = MutableStateFlow<List<WritableCalendar>>(emptyList())
+    val calendars: StateFlow<List<WritableCalendar>> = _calendars.asStateFlow()
+    private val _calendarId = MutableStateFlow(appPreferences.calendarId)
+    val calendarId: StateFlow<Long> = _calendarId.asStateFlow()
+    private val _calendarPlan = MutableStateFlow(appPreferences.calendarPlanEnabled)
+    val calendarPlan: StateFlow<Boolean> = _calendarPlan.asStateFlow()
+    private val _calendarDuties = MutableStateFlow(appPreferences.calendarDutiesEnabled)
+    val calendarDuties: StateFlow<Boolean> = _calendarDuties.asStateFlow()
+    private val _calendarRemoving = MutableStateFlow(false)
+    val calendarRemoving: StateFlow<Boolean> = _calendarRemoving.asStateFlow()
 
     fun setDriveConnected(connected: Boolean) {
         if (connected) appContext?.let { DriveBackupWorker.connect(it, appPreferences) } ?: run { appPreferences.driveConnected = true }
@@ -122,6 +134,29 @@ class SettingsViewModel(
             catch (_: Exception) { _events.emit(SettingsEvent.ShowMessage("Odłączono kopie lokalnie, ale nie udało się cofnąć zgody Google.")) }
         } }
     }
+
+    fun loadCalendars() { appContext?.let { context -> viewModelScope.launch {
+        _calendars.value = withContext(Dispatchers.IO) { CalendarSync.writableCalendars(context) }
+    } } }
+    fun selectCalendar(id: Long) { appPreferences.calendarId = id; _calendarId.value = id; requestCalendarSync() }
+    fun setCalendarPlan(enabled: Boolean) { appPreferences.calendarPlanEnabled = enabled; _calendarPlan.value = enabled; requestCalendarSync() }
+    fun setCalendarDuties(enabled: Boolean) { appPreferences.calendarDutiesEnabled = enabled; _calendarDuties.value = enabled; requestCalendarSync() }
+    fun removeCalendarEvents() { appContext?.let { context -> viewModelScope.launch {
+        _calendarRemoving.value = true
+        try {
+            val result = withContext(Dispatchers.IO) { CalendarSync.removeRailLogEvents(context) }
+            _calendarId.value = appPreferences.calendarId
+            _calendarPlan.value = appPreferences.calendarPlanEnabled
+            _calendarDuties.value = appPreferences.calendarDutiesEnabled
+            val message = when {
+                !result.success -> "Nie udało się usunąć wydarzeń (sprawdź uprawnienia)"
+                result.syncDisabled -> "Wydarzenia usunięte, synchronizacja wyłączona"
+                else -> "Wydarzenia usunięte ze starego kalendarza; ustawienia nowego pozostają bez zmian"
+            }
+            _events.emit(SettingsEvent.ShowMessage(message))
+        } finally { _calendarRemoving.value = false }
+    } } }
+    private fun requestCalendarSync() { (appContext?.applicationContext as? pl.raillog.app.RailLogApplication)?.requestCalendarSync() }
     private fun scheduleDriveBackup() {
         appContext?.let { DriveBackupWorker.schedule(it, _driveInterval.value, _driveWifiOnly.value) }
     }
@@ -216,6 +251,7 @@ class SettingsViewModel(
 
     init {
         refreshAutoBackup()
+        if (appContext?.let(CalendarSync::hasPermissions) == true) loadCalendars()
     }
 
     fun importPlan(icsText: String) {

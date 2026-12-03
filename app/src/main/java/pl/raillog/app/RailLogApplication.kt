@@ -20,6 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
+import pl.raillog.app.core.calendar.CalendarSync
 
 class RailLogApplication : Application() {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -30,6 +33,10 @@ class RailLogApplication : Application() {
 
     fun requestWidgetRefresh() {
         applicationScope.launch { runCatching { RailLogWidget().updateAll(this@RailLogApplication) } }
+    }
+
+    fun requestCalendarSync() {
+        applicationScope.launch { runCatching { CalendarSync.synchronize(this@RailLogApplication) } }
     }
 
 
@@ -57,6 +64,10 @@ class RailLogApplication : Application() {
         database = RailLogDatabase.getDatabase(this)
         dutyRepository = DutyRepositoryImpl(database.dutyDao(), AutoBackupStore(File(filesDir, "auto_backup")))
         planRepository = PlanRepositoryImpl(database.plannedDutyDao())
+        applicationScope.launch {
+            combine(dutyRepository.getAllDuties(), planRepository.getPlannedDuties()) { _, _ -> Unit }
+                .collect { CalendarSync.synchronize(this@RailLogApplication) }
+        }
         val preferences = AppPreferences(this)
         if (preferences.driveConnected && preferences.driveBackupIntervalDays > 0) {
             DriveBackupWorker.schedule(this, preferences.driveBackupIntervalDays, preferences.driveBackupWifiOnly)

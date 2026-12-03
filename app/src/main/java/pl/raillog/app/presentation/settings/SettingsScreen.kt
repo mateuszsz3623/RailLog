@@ -98,6 +98,7 @@ import pl.raillog.app.core.util.GOOGLE_PLAY_WEB_URL
 import pl.raillog.app.core.util.PRIVACY_POLICY_URL
 import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
+import pl.raillog.app.core.calendar.CalendarSync
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -120,6 +121,36 @@ fun SettingsScreen(
     val driveWifiOnly by viewModel.driveWifiOnly.collectAsState()
     val driveLastBackup by viewModel.driveLastBackup.collectAsState()
     val driveFiles by viewModel.driveFiles.collectAsState()
+    val calendarChoices by viewModel.calendars.collectAsState()
+    val selectedCalendarId by viewModel.calendarId.collectAsState()
+    val calendarPlanEnabled by viewModel.calendarPlan.collectAsState()
+    val calendarDutiesEnabled by viewModel.calendarDuties.collectAsState()
+    val calendarRemoving by viewModel.calendarRemoving.collectAsState()
+    var showCalendarPicker by remember { mutableStateOf(false) }
+    var showCalendarClearConfirmation by remember { mutableStateOf(false) }
+    var pendingCalendarAction by remember { mutableStateOf<String?>(null) }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val granted = result.values.all { it }
+        if (granted) {
+            viewModel.loadCalendars()
+            when (pendingCalendarAction) {
+                "plan" -> viewModel.setCalendarPlan(true)
+                "duties" -> viewModel.setCalendarDuties(true)
+                "picker" -> showCalendarPicker = true
+            }
+        } else Toast.makeText(context, "Zezwól na dostęp do kalendarza w ustawieniach telefonu", Toast.LENGTH_LONG).show()
+        pendingCalendarAction = null
+    }
+    fun requestCalendarPermission(action: String) {
+        if (CalendarSync.hasPermissions(context)) {
+            viewModel.loadCalendars()
+            if (action == "picker") showCalendarPicker = true
+            else if (action == "plan") viewModel.setCalendarPlan(true) else viewModel.setCalendarDuties(true)
+        } else {
+            pendingCalendarAction = action
+            calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+        }
+    }
 
     val autoBackupInfo by viewModel.autoBackupInfo.collectAsState()
     val planInfo by viewModel.planInfo.collectAsState()
@@ -446,6 +477,36 @@ fun SettingsScreen(
                 }
             }
 
+            item {
+                FormSectionHeader(title = "KALENDARZ")
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Wybierz kalendarz telefonu, do którego RailLog będzie dodawał własne wydarzenia.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { requestCalendarPermission("picker") }, enabled = !calendarRemoving, modifier = Modifier.fillMaxWidth()) {
+                            Text(calendarChoices.firstOrNull { it.id == selectedCalendarId }?.let { "${it.displayName} · ${it.accountName}" }
+                                ?: "WYBIERZ KALENDARZ")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Plan służb w kalendarzu", modifier = Modifier.weight(1f))
+                            Switch(checked = calendarPlanEnabled, enabled = !calendarRemoving, onCheckedChange = { enabled ->
+                                if (enabled) requestCalendarPermission("plan") else viewModel.setCalendarPlan(false)
+                            })
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Zapisane służby w kalendarzu", modifier = Modifier.weight(1f))
+                            Switch(checked = calendarDutiesEnabled, enabled = !calendarRemoving, onCheckedChange = { enabled ->
+                                if (enabled) requestCalendarPermission("duties") else viewModel.setCalendarDuties(false)
+                            })
+                        }
+                        OutlinedButton(onClick = { showCalendarClearConfirmation = true }, enabled = !calendarRemoving, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (calendarRemoving) "USUWANIE WYDARZEŃ…" else "USUŃ WYDARZENIA RAILLOG Z KALENDARZA")
+                        }
+                    }
+                }
+            }
+
             // Sekcja przypomnień tuż za planem
             item {
                 FormSectionHeader(title = "PRZYPOMNIENIA")
@@ -757,6 +818,36 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showCalendarPicker) {
+        AlertDialog(
+            onDismissRequest = { showCalendarPicker = false },
+            title = { Text("Wybierz kalendarz") },
+            text = {
+                if (calendarChoices.isEmpty()) Text("Nie znaleziono kalendarzy z prawem zapisu.")
+                else Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    calendarChoices.forEach { calendar ->
+                        TextButton(onClick = { viewModel.selectCalendar(calendar.id); showCalendarPicker = false }) {
+                            Text("${calendar.displayName} · ${calendar.accountName}")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCalendarPicker = false }) { Text("Zamknij") } }
+        )
+    }
+
+    if (showCalendarClearConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showCalendarClearConfirmation = false },
+            title = { Text("Usunąć wydarzenia RailLog?") },
+            text = { Text("Usuniemy wydarzenia RailLog z wybranego kalendarza i wyłączymy synchronizację kalendarza.") },
+            confirmButton = {
+                TextButton(onClick = { showCalendarClearConfirmation = false; viewModel.removeCalendarEvents() }) { Text("Usuń i wyłącz") }
+            },
+            dismissButton = { TextButton(onClick = { showCalendarClearConfirmation = false }) { Text("Anuluj") } }
+        )
     }
 
     if (showDriveRestoreList) {
