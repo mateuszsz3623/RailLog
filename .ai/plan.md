@@ -257,7 +257,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: nowe `core/report/*`, `presentation/statistics/*`, `presentation/settings/*`, `AppPreferences`, testy `MonthlyReportBuilderTest.kt` (sumy, przez północ, podział na strony) i, jeśli Robolectric obsługuje `PdfDocument`, test, że PDF ma > 0 stron.
   Gotowe: testy zielone. Sprawdź: S.
 
-- [ ] **5.7 Google Play: ocena i aktualizacje** [Sonnet]
+- [x] **5.7 Google Play: ocena i aktualizacje** [Sonnet]
   Zależności `com.google.android.play:review-ktx` i `app-update-ktx`. Czysta `ReviewPromptPolicy.shouldAsk(dutyCount, firstLaunchAt, lastAskedAt, now)`: ≥ 20 służb, ≥ 14 dni od pierwszego uruchomienia, nie częściej niż co 120 dni. Prośba o ocenę (`ReviewManager`) po udanym zapisie służby, gdy warunek spełniony. Daty w `AppPreferences` (pierwsze uruchomienie zapisywane przy starcie). Aktualizacje: przy starcie `AppUpdateManager.appUpdateInfo`, przy `UPDATE_AVAILABLE` i dozwolonym trybie elastycznym Snackbar „Dostępna nowa wersja · Pobierz", po pobraniu „Gotowe · Uruchom ponownie" (`completeUpdate`). Wszystko w `try/catch`: poza Google Play (APK z GitHuba) nic się nie dzieje.
   Pliki: nowe `core/play/*`, `MainActivity.kt` lub `RailLogNavHost.kt`, `presentation/dutyform/*` (wywołanie po zapisie), `AppPreferences`, `libs.versions.toml`, `app/build.gradle.kts`, test `ReviewPromptPolicyTest.kt`.
   Gotowe: testy zielone. Sprawdź: S.

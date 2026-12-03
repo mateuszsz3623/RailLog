@@ -42,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogMotion
@@ -100,6 +102,7 @@ import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import pl.raillog.app.presentation.yearreview.YearReviewScreen
 import pl.raillog.app.presentation.yearreview.YearReviewViewModel
+import pl.raillog.app.core.play.UpdatePrompt
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -120,6 +123,9 @@ fun RailLogNavHost(
     appPreferences: AppPreferences? = null,
     deepLinkIntent: Intent? = null,
     onDeepLinkHandled: () -> Unit = {},
+    onDutySaved: suspend (suspend () -> Int) -> Unit = {},
+    updatePrompt: UpdatePrompt? = null,
+    onUpdateAction: (UpdatePrompt) -> Unit = {},
     onThemeModeChanged: (AppThemeMode) -> Unit
 ) {
     val context = LocalContext.current
@@ -185,6 +191,11 @@ fun RailLogNavHost(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(updatePrompt) {
+        val prompt = updatePrompt ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(prompt.message, actionLabel = prompt.action, withDismissAction = true, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) onUpdateAction(prompt)
+    }
     suspend fun showUndoSnackbar(duty: Duty) {
         val result = snackbarHostState.showSnackbar(
             message = "Usunięto służbę",
@@ -495,6 +506,13 @@ fun RailLogNavHost(
                         navController.popBackStack()
                         scope.launch {
                             snackbarHostState.showSnackbar("Służba zapisana ✓")
+                        }
+                        scope.launch {
+                            try { onDutySaved { repository.getAllDuties().first().size } }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (error: Exception) {
+                                android.util.Log.w("RailLog", "Nie udało się sprawdzić liczby służb dla oceny", error)
+                            }
                         }
                     }
                 )

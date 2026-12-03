@@ -144,6 +144,16 @@ class AppPreferences(context: Context) {
         get() = preferences.getBoolean(KEY_ONBOARDING_DONE, false)
         set(value) { preferences.edit().putBoolean(KEY_ONBOARDING_DONE, value).apply() }
 
+    fun firstLaunchAt(now: Long = System.currentTimeMillis()): Long = synchronized(FIRST_LAUNCH_LOCK) {
+        preferences.getLong(KEY_FIRST_LAUNCH_AT, 0L).takeIf { it > 0L } ?: now.also {
+            preferences.edit().putLong(KEY_FIRST_LAUNCH_AT, it).commit()
+        }
+    }
+
+    var reviewLastAskedAt: Long
+        get() = preferences.getLong(KEY_REVIEW_LAST_ASKED_AT, 0L)
+        set(value) { preferences.edit().putLong(KEY_REVIEW_LAST_ASKED_AT, value).apply() }
+
     var afterDutyReminderEnabled: Boolean
         get() = preferences.getBoolean(KEY_AFTER_DUTY_REMINDER, false)
         set(value) { preferences.edit().putBoolean(KEY_AFTER_DUTY_REMINDER, value).apply() }
@@ -225,6 +235,9 @@ class AppPreferences(context: Context) {
     }
 
     companion object {
+        private const val KEY_FIRST_LAUNCH_AT = "first_launch_at"
+        private const val KEY_REVIEW_LAST_ASKED_AT = "review_last_asked_at"
+        private val FIRST_LAUNCH_LOCK = Any()
         private val CALENDAR_CONFIG_LOCK = Any()
         private val PLAN_LINK_LOCK = Any()
         private const val KEY_PLAN_LINK_URL = "plan_link_url"
