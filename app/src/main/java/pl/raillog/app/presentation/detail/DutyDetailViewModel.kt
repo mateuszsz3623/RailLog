@@ -20,7 +20,8 @@ data class DutyDetailState(val duty: Duty? = null, val distance: DistanceTotal =
 
 class DutyDetailViewModel(
     private val repository: DutyRepository,
-    private val dutyId: Long
+    private val dutyId: Long,
+    private val requestWidgetRefresh: () -> Unit = {}
 ) : ViewModel() {
 
     val detailState: StateFlow<DutyDetailState> = repository.getDutyById(dutyId)
@@ -35,6 +36,7 @@ class DutyDetailViewModel(
             val toDelete = detailState.value.duty ?: return@launch
             try {
                 repository.deleteDuty(dutyId)
+                requestWidgetRefresh()
                 onDeleted(toDelete)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -46,11 +48,12 @@ class DutyDetailViewModel(
 
     class Factory(
         private val repository: DutyRepository,
-        private val dutyId: Long
+        private val dutyId: Long,
+        private val requestWidgetRefresh: () -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return DutyDetailViewModel(repository, dutyId) as T
+            return DutyDetailViewModel(repository, dutyId, requestWidgetRefresh) as T
         }
     }
 }

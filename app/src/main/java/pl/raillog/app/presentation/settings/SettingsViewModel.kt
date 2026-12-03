@@ -38,7 +38,8 @@ class SettingsViewModel(
     private val repository: DutyRepository,
     private val planRepository: PlanRepository,
     private val appPreferences: AppPreferences,
-    private val requestReminderRefresh: () -> Unit = {}
+    private val requestReminderRefresh: () -> Unit = {},
+    private val requestWidgetRefresh: () -> Unit = {}
 ) : ViewModel() {
 
     val distanceEnabled = appPreferences.distanceEnabledFlow
@@ -134,6 +135,7 @@ class SettingsViewModel(
             try {
                 val events = withContext(Dispatchers.Default) { IcsParser.parse(icsText) }
                 val summary = planRepository.importPlan(events)
+                if (summary != null) requestWidgetRefresh()
                 refreshReminders()
                 val message = if (summary == null) {
                     "W pliku nie znaleziono służb z godzinami"
@@ -157,6 +159,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             try {
                 planRepository.clearPlan()
+                requestWidgetRefresh()
                 refreshReminders()
                 _events.emit(SettingsEvent.ShowMessage("Plan służb wyczyszczony"))
             } catch (e: CancellationException) {
@@ -298,11 +301,12 @@ class SettingsViewModel(
         private val repository: DutyRepository,
         private val planRepository: PlanRepository,
         private val appPreferences: AppPreferences,
-        private val requestReminderRefresh: () -> Unit = {}
+        private val requestReminderRefresh: () -> Unit = {},
+        private val requestWidgetRefresh: () -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, planRepository, appPreferences, requestReminderRefresh) as T
+            return SettingsViewModel(repository, planRepository, appPreferences, requestReminderRefresh, requestWidgetRefresh) as T
         }
     }
 }

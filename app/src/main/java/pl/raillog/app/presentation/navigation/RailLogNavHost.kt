@@ -123,6 +123,9 @@ fun RailLogNavHost(
     val requestReminderRefresh = remember(context) {
         (context.applicationContext as? pl.raillog.app.RailLogApplication)?.let { app -> { app.requestReminderRefresh() } } ?: {}
     }
+    val requestWidgetRefresh = remember(context) {
+        (context.applicationContext as? pl.raillog.app.RailLogApplication)?.let { app -> { app.requestWidgetRefresh() } } ?: {}
+    }
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
     val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
@@ -184,8 +187,9 @@ fun RailLogNavHost(
             actionLabel = "Cofnij",
             withDismissAction = true
         )
-        if (result == SnackbarResult.ActionPerformed && repository.restoreDuty(duty).isFailure) {
-            snackbarHostState.showSnackbar("Nie udało się cofnąć usunięcia")
+        if (result == SnackbarResult.ActionPerformed) {
+            if (repository.restoreDuty(duty).isFailure) snackbarHostState.showSnackbar("Nie udało się cofnąć usunięcia")
+            else requestWidgetRefresh()
         }
     }
     val slideOffsetPx = with(LocalDensity.current) { 30.dp.roundToPx() }
@@ -332,7 +336,7 @@ fun RailLogNavHost(
 
             // History
             composable(Screen.History.route) {
-                val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(repository))
+                val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(repository, requestWidgetRefresh))
                 HistoryScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
@@ -359,7 +363,7 @@ fun RailLogNavHost(
 
             // Settings
             composable(Screen.Settings.route) {
-                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository, preferences, requestReminderRefresh))
+                val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory(repository, planRepository, preferences, requestReminderRefresh, requestWidgetRefresh))
                 SettingsScreen(
                     viewModel = vm,
                     themeMode = themeMode,
@@ -435,7 +439,7 @@ fun RailLogNavHost(
                 } else null
 
                 val vm: DutyFormViewModel = viewModel(
-                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId, preferences, requestReminderRefresh)
+                    factory = DutyFormViewModel.factory(repository, planRepository, dutyId, prefilled, plannedId, initialDate, duplicateId, preferences) { requestReminderRefresh(); requestWidgetRefresh() }
                 )
 
                 DutyFormScreen(
@@ -461,7 +465,7 @@ fun RailLogNavHost(
             ) { backStackEntry ->
                 val dutyId = backStackEntry.arguments?.getLong("dutyId") ?: 0L
                 val vm: DutyDetailViewModel = viewModel(
-                    factory = DutyDetailViewModel.Factory(repository, dutyId)
+                    factory = DutyDetailViewModel.Factory(repository, dutyId, requestWidgetRefresh)
                 )
 
                 DutyDetailScreen(

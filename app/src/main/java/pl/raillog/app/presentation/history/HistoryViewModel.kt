@@ -58,7 +58,8 @@ data class HistoryDutiesState(
 )
 
 class HistoryViewModel(
-    private val repository: DutyRepository
+    private val repository: DutyRepository,
+    private val requestWidgetRefresh: () -> Unit = {}
 ) : ViewModel() {
 
     private val _deleteEvents = MutableSharedFlow<HistoryDeleteEvent>(extraBufferCapacity = 1)
@@ -138,6 +139,7 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteDuty(duty.id)
+                requestWidgetRefresh()
                 _deleteEvents.emit(HistoryDeleteEvent.Deleted(duty))
             } catch (error: CancellationException) {
                 throw error
@@ -149,10 +151,13 @@ class HistoryViewModel(
 
     suspend fun restoreDuty(duty: Duty) = repository.restoreDuty(duty)
 
-    class Factory(private val repository: DutyRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: DutyRepository,
+        private val requestWidgetRefresh: () -> Unit = {}
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return HistoryViewModel(repository) as T
+            return HistoryViewModel(repository, requestWidgetRefresh) as T
         }
     }
 }

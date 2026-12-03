@@ -184,7 +184,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: nowy `core/reminder/*`, `AndroidManifest.xml`, `RailLogApplication.kt`, `presentation/settings/*`, miejsca zapisu i importu (ViewModel lub repozytorium), `libs.versions.toml`, `app/build.gradle.kts`, test `ReminderTimeCalculatorTest.kt`.
   Gotowe: testy terminów zielone (służba przez północ, brak planu, tryb codzienny). Sprawdź: S.
 
-- [ ] **3.3 Widżet Glance** [Sonnet]
+- [x] **3.3 Widżet Glance** [Sonnet]
   Dodaj `androidx.glance:glance-appwidget` i `glance-material3`. Widżet `RailLogWidget` 4×2 (oraz minimalny 2×2), styl KABINA: tło grafit (`ColorProviders` dla dark i light), nagłówek „RAILLOG", data, najbliższa służba z planu albo „Dziś wolne", godziny miesiąca / norma (mono), przycisk „+ Służba" (deep link `raillog://new`). Stan budowany czystą funkcją `WidgetStateBuilder` z danych repozytorium. `res/xml/raillog_widget_info.xml` z `previewLayout` (layout XML), `targetCellWidth/Height`, `updatePeriodMillis = 1800000`. Wywołanie `RailLogWidget().updateAll(context)` po zapisie, usunięciu, imporcie planu.
   Pliki: nowy `presentation/widget/*`, `res/xml/raillog_widget_info.xml`, `res/layout/widget_preview.xml`, `AndroidManifest.xml` (receiver), repozytorium lub ViewModele (wywołanie odświeżenia), test `WidgetStateBuilderTest.kt`.
   Gotowe: test zielony, build zielony. Sprawdź: S.

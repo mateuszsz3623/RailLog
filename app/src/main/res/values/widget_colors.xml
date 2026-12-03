@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_cabin_background">#131822</color>
+    <color name="widget_cabin_text">#F8FAFC</color>
+    <color name="widget_cabin_muted">#94A3B8</color>
+    <color name="widget_cabin_accent">#D97706</color>
+    <color name="widget_cabin_button_text">#0A0E14</color>
+</resources>

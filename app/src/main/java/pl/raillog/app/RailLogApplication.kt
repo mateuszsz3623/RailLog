@@ -9,6 +9,8 @@ import pl.raillog.app.core.database.RailLogDatabase
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.data.repository.DutyRepositoryImpl
 import pl.raillog.app.data.repository.PlanRepositoryImpl
+import pl.raillog.app.presentation.widget.RailLogWidget
+import androidx.glance.appwidget.updateAll
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
 import java.io.File
@@ -22,6 +24,10 @@ class RailLogApplication : Application() {
 
     fun requestReminderRefresh() {
         applicationScope.launch { runCatching { pl.raillog.app.core.reminder.ReminderScheduler(this@RailLogApplication).refresh() } }
+    }
+
+    fun requestWidgetRefresh() {
+        applicationScope.launch { runCatching { RailLogWidget().updateAll(this@RailLogApplication) } }
     }
 
 
