@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.designsystem.component.AnimatedCounter
 import pl.raillog.app.core.designsystem.contentWidth
+import pl.raillog.app.core.share.ShareCardActionButton
+import pl.raillog.app.core.share.yearShareCardContent
 import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.domain.insights.YearInReview
 import java.time.LocalDate
@@ -112,11 +114,28 @@ fun YearReviewContent(
         duty.date.year == selectedYear &&
             (duty.calculatedDurationMinutes != null || duty.dutyDurationMinutes > 0)
     }
+    val shareContent = review?.let { currentReview ->
+        val year = selectedYear ?: currentReview.year
+        yearShareCardContent(
+            year = year,
+            page = pagerState.currentPage,
+            review = currentReview,
+            distanceEnabled = distanceEnabled
+        )
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Rok na torach") },
+                actions = {
+                    ShareCardActionButton(
+                        content = shareContent,
+                        contentDescription = "Udostępnij kartę roku",
+                        enabled = shareContent != null,
+                        label = "Udostępnij"
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć")

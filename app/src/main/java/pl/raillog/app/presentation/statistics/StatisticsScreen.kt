@@ -63,6 +63,8 @@ import pl.raillog.app.core.designsystem.component.charts.RingGauge
 import pl.raillog.app.core.util.DutyTimeCalculator
 import pl.raillog.app.core.util.WorkingTimeNorm
 import pl.raillog.app.core.designsystem.component.TechnicalCard
+import pl.raillog.app.core.share.ShareCardActionButton
+import pl.raillog.app.core.share.monthShareCardContent
 import pl.raillog.app.domain.model.SeriesStatItem
 import pl.raillog.app.domain.distance.KmFormat
 import java.time.YearMonth
@@ -80,6 +82,15 @@ fun StatisticsScreen(
     val stats = statisticsState.statistics
     val planStats by viewModel.planStats.collectAsState()
     val selectedPeriod by viewModel.selectedPeriod.collectAsState()
+    val monthShareContent = (selectedPeriod as? SelectedPeriod.Month)
+        ?.takeIf { statisticsState.period == it && !statisticsState.isLoading }
+        ?.let { period ->
+            monthShareCardContent(
+                month = period.yearMonth,
+                statistics = stats,
+                distanceEnabled = distanceEnabled
+            )
+        }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amberAccent = if (isDark) PantographAmber else PantographAmberDark
@@ -134,7 +145,17 @@ fun StatisticsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
+                ),
+                actions = {
+                    if (selectedPeriod is SelectedPeriod.Month) {
+                        ShareCardActionButton(
+                            content = monthShareContent,
+                            contentDescription = "Udostępnij miesiąc",
+                            enabled = monthShareContent != null,
+                            label = "Udostępnij miesiąc"
+                        )
+                    }
+                }
             )
         }
     ) { paddingValues ->

@@ -201,7 +201,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `presentation/yearreview/*`, `RailLogNavHost.kt`, `presentation/statistics/StatisticsScreen.kt`, `presentation/dashboard/DashboardScreen.kt`, testy zrzutów kart.
   Gotowe: zrzuty wszystkich kart z danymi demo. Sprawdź: S+Z.
 
-- [ ] **4.3 Karty do udostępnienia** [Sonnet]
+- [x] **4.3 Karty do udostępnienia** [Sonnet]
   `core/share/ShareCardRenderer.kt`: render composable do bitmapy (`rememberGraphicsLayer` + `drawWithContent { record }` → `toImageBitmap()`), zapis PNG w `cacheDir/share/`, udostępnienie przez istniejący `FileProvider` (`res/xml/file_paths.xml`, ścieżka cache, jeśli jej brak) i `ACTION_SEND` image/png. Formaty: story 1080×1920 i kwadrat 1080×1080. Każda karta ma stopkę „RailLog · dziennik maszynisty". Tylko dane zbiorcze. Przycisk „Udostępnij" na każdej karcie Roku na torach oraz „Udostępnij miesiąc" w Statystykach (karta miesiąca: godziny, służby, nadgodziny, top seria, km, gdy `distanceEnabled` i są km).
   Pliki: `core/share/*`, `res/xml/file_paths.xml`, `presentation/yearreview/*`, `presentation/statistics/*`, testy zrzutów kart udostępniania.
   Gotowe: zrzuty kart w obu formatach. Sprawdź: S+Z.
