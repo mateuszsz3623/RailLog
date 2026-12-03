@@ -67,18 +67,15 @@ object CalendarSync {
         val calendarId = settings.calendarId
         if (calendarId < 0 || writableCalendars(context).none { it.id == calendarId }) return@withLock false
         runCatching {
-            val planned = app.planRepository.getPlannedDuties().first()
             val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
-            val insertEndDay = maxOf(today, planned.maxOfOrNull { it.date } ?: today)
             val fromDay = today.minusDays(60)
             val duties = app.dutyRepository.getAllDuties().first()
-            val events = buildList {
-                if (settings.planEnabled) addAll(planned.filter { it.date in fromDay..insertEndDay }.map(CalendarEventMapper::fromPlan))
-                if (settings.dutiesEnabled) addAll(duties.filter { it.date in fromDay..insertEndDay }.map(CalendarEventMapper::fromDuty))
-            }
+            val events = if (settings.dutiesEnabled) {
+                duties.filter { it.date in fromDay..today }.map(CalendarEventMapper::fromDuty)
+            } else emptyList()
             val activeEvents = queryActiveEvents(context, calendarId) ?: return@runCatching false
             val staleIds = activeEvents.filter {
-                CalendarCleanupPolicy.shouldDelete(it.description, it.startMillis, it.allDay, fromDay)
+                CalendarCleanupPolicy.shouldDeleteDuty(it.description, it.startMillis, it.allDay, fromDay)
             }.map(ActiveEvent::id)
             val operations = ArrayList<ContentProviderOperation>()
             staleIds.forEach { id ->

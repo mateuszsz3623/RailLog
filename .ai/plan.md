@@ -297,3 +297,4 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 - [x] **D.3 Domyślny motyw**. RailLog używa ustawień motywu Androida, dopóki użytkownik nie wybierze trybu w aplikacji.
 - [x] **D.4 Okienko rocznego podsumowania**. Wyłączone na Starcie. Podsumowanie roku pozostaje w Statystykach.
 - [x] **D.5 Usuwanie wydarzeń RailLog**. Potwierdzenie usunięcia zdarzeń w Kalendarzu Androida, komunikat o wyniku i ochrona wydarzeń innych źródeł. Test w rzeczywistym Kalendarzu Google pozostaje w K.2.
+- [x] **D.6a Plan ICS i kalendarz**. Plan pozostaje w RailLogu. Automatyczna synchronizacja nie dodaje już wydarzeń z planu. Wybór zakresu zapisanych służb pozostaje osobnym zadaniem.

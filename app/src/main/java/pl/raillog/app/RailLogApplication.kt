@@ -20,7 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import pl.raillog.app.core.calendar.CalendarSync
 import pl.raillog.app.core.plan.PlanRefreshCoordinator
@@ -67,8 +66,7 @@ class RailLogApplication : Application() {
         dutyRepository = DutyRepositoryImpl(database.dutyDao(), AutoBackupStore(File(filesDir, "auto_backup")))
         planRepository = PlanRepositoryImpl(database.plannedDutyDao())
         applicationScope.launch {
-            combine(dutyRepository.getAllDuties(), planRepository.getPlannedDuties()) { _, _ -> Unit }
-                .collect { CalendarSync.synchronize(this@RailLogApplication) }
+            dutyRepository.getAllDuties().collect { CalendarSync.synchronize(this@RailLogApplication) }
         }
         val preferences = AppPreferences(this)
         PlanRefreshCoordinator.recoverInterruptedCandidate(preferences)

@@ -111,7 +111,6 @@ object PlanRefreshCoordinator {
         (context.applicationContext as? RailLogApplication)?.let { app ->
             app.requestReminderRefresh()
             app.requestWidgetRefresh()
-            app.requestCalendarSync()
         }
     }
 }

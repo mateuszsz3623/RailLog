@@ -76,8 +76,6 @@ class SettingsViewModel(
     val calendars: StateFlow<List<WritableCalendar>> = _calendars.asStateFlow()
     private val _calendarId = MutableStateFlow(appPreferences.calendarId)
     val calendarId: StateFlow<Long> = _calendarId.asStateFlow()
-    private val _calendarPlan = MutableStateFlow(appPreferences.calendarPlanEnabled)
-    val calendarPlan: StateFlow<Boolean> = _calendarPlan.asStateFlow()
     private val _calendarDuties = MutableStateFlow(appPreferences.calendarDutiesEnabled)
     val calendarDuties: StateFlow<Boolean> = _calendarDuties.asStateFlow()
     private val _calendarRemoving = MutableStateFlow(false)
@@ -154,14 +152,12 @@ class SettingsViewModel(
         _calendars.value = withContext(Dispatchers.IO) { CalendarSync.writableCalendars(context) }
     } } }
     fun selectCalendar(id: Long) { appPreferences.calendarId = id; _calendarId.value = id; requestCalendarSync() }
-    fun setCalendarPlan(enabled: Boolean) { appPreferences.calendarPlanEnabled = enabled; _calendarPlan.value = enabled; requestCalendarSync() }
     fun setCalendarDuties(enabled: Boolean) { appPreferences.calendarDutiesEnabled = enabled; _calendarDuties.value = enabled; requestCalendarSync() }
     fun removeCalendarEvents() { appContext?.let { context -> viewModelScope.launch {
         _calendarRemoving.value = true
         try {
             val result = withContext(Dispatchers.IO) { CalendarSync.removeRailLogEvents(context) }
             _calendarId.value = appPreferences.calendarId
-            _calendarPlan.value = appPreferences.calendarPlanEnabled
             _calendarDuties.value = appPreferences.calendarDutiesEnabled
             val message = when {
                 !result.success -> "Nie udało się potwierdzić usunięcia wszystkich wydarzeń RailLog. Możesz ponowić próbę."

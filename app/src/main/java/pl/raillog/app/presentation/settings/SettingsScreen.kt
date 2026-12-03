@@ -130,7 +130,6 @@ fun SettingsScreen(
     val driveFiles by viewModel.driveFiles.collectAsState()
     val calendarChoices by viewModel.calendars.collectAsState()
     val selectedCalendarId by viewModel.calendarId.collectAsState()
-    val calendarPlanEnabled by viewModel.calendarPlan.collectAsState()
     val calendarDutiesEnabled by viewModel.calendarDuties.collectAsState()
     val calendarRemoving by viewModel.calendarRemoving.collectAsState()
     var showCalendarPicker by remember { mutableStateOf(false) }
@@ -140,11 +139,8 @@ fun SettingsScreen(
         val granted = result.values.all { it }
         if (granted) {
             viewModel.loadCalendars()
-            when (pendingCalendarAction) {
-                "plan" -> viewModel.setCalendarPlan(true)
-                "duties" -> viewModel.setCalendarDuties(true)
-                "picker" -> showCalendarPicker = true
-            }
+            if (pendingCalendarAction == "duties") viewModel.setCalendarDuties(true)
+            else if (pendingCalendarAction == "picker") showCalendarPicker = true
         } else Toast.makeText(context, "Zezwól na dostęp do kalendarza w ustawieniach telefonu", Toast.LENGTH_LONG).show()
         pendingCalendarAction = null
     }
@@ -152,7 +148,7 @@ fun SettingsScreen(
         if (CalendarSync.hasPermissions(context)) {
             viewModel.loadCalendars()
             if (action == "picker") showCalendarPicker = true
-            else if (action == "plan") viewModel.setCalendarPlan(true) else viewModel.setCalendarDuties(true)
+            else viewModel.setCalendarDuties(true)
         } else {
             pendingCalendarAction = action
             calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
@@ -521,18 +517,12 @@ fun SettingsScreen(
                 FormSectionHeader(title = "KALENDARZ")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Wybierz kalendarz telefonu, do którego RailLog będzie dodawał własne wydarzenia.",
+                        Text("Wybierz kalendarz telefonu, do którego RailLog będzie dodawał zapisane służby.",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = { requestCalendarPermission("picker") }, enabled = !calendarRemoving, modifier = Modifier.fillMaxWidth()) {
                             Text(calendarChoices.firstOrNull { it.id == selectedCalendarId }?.let { "${it.displayName} · ${it.accountName}" }
                                 ?: "WYBIERZ KALENDARZ")
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Plan służb w kalendarzu", modifier = Modifier.weight(1f))
-                            Switch(checked = calendarPlanEnabled, enabled = !calendarRemoving, onCheckedChange = { enabled ->
-                                if (enabled) requestCalendarPermission("plan") else viewModel.setCalendarPlan(false)
-                            })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Zapisane służby w kalendarzu", modifier = Modifier.weight(1f))

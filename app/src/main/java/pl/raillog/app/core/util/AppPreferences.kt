@@ -19,22 +19,19 @@ class AppPreferences(context: Context) {
     var calendarId: Long
         get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getLong("calendar_id", -1L) }
         set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putLong("calendar_id", value).apply() } }
-    var calendarPlanEnabled: Boolean
-        get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getBoolean("calendar_plan_enabled", false) }
-        set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putBoolean("calendar_plan_enabled", value).apply() } }
     var calendarDutiesEnabled: Boolean
         get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getBoolean("calendar_duties_enabled", false) }
         set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putBoolean("calendar_duties_enabled", value).apply() } }
 
-    data class CalendarSyncSettings(val calendarId: Long, val planEnabled: Boolean, val dutiesEnabled: Boolean)
+    data class CalendarSyncSettings(val calendarId: Long, val dutiesEnabled: Boolean)
     fun calendarSyncSettings(): CalendarSyncSettings = synchronized(CALENDAR_CONFIG_LOCK) {
         CalendarSyncSettings(preferences.getLong("calendar_id", -1L),
-            preferences.getBoolean("calendar_plan_enabled", false),
             preferences.getBoolean("calendar_duties_enabled", false))
     }
     fun disableCalendarSyncIfSelected(calendarId: Long): Boolean = synchronized(CALENDAR_CONFIG_LOCK) {
         if (preferences.getLong("calendar_id", -1L) != calendarId) return@synchronized false
-        preferences.edit().putBoolean("calendar_plan_enabled", false).putBoolean("calendar_duties_enabled", false).apply()
+        preferences.edit().putBoolean("calendar_plan_enabled", false)
+            .putBoolean("calendar_duties_enabled", false).apply()
         true
     }
 

@@ -1,7 +1,6 @@
 package pl.raillog.app.core.calendar
 
 import pl.raillog.app.domain.model.Duty
-import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.core.util.DutyTimeCalculator
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -40,13 +39,4 @@ object CalendarEventMapper {
         return RailCalendarEvent(title, startDateTime.atZone(zone).toInstant().toEpochMilli(),
             endDateTime.atZone(zone).toInstant().toEpochMilli(), false, description, zone.id)
     }
-
-    fun fromPlan(duty: PlannedDuty): RailCalendarEvent = RailCalendarEvent(
-        title = duty.displayName,
-        startMillis = duty.startAt,
-        endMillis = duty.endAt,
-        allDay = false,
-        description = "Plan służb\n#raillog\n#raillog-plan-${duty.id}",
-        timeZone = zone.id
-    )
 }
