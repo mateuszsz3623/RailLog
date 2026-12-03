@@ -2,6 +2,7 @@ package pl.raillog.app.presentation.statistics
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +73,8 @@ import java.util.Locale
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel,
-    distanceEnabled: Boolean = false
+    distanceEnabled: Boolean = false,
+    onNavigateToYearReview: () -> Unit = {}
 ) {
     val statisticsState by viewModel.statisticsState.collectAsState()
     val stats = statisticsState.statistics
@@ -144,6 +146,31 @@ fun StatisticsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            val newestDutyYear = stats.monthlyHistory
+                .mapNotNull { it.yearMonth.take(4).toIntOrNull() }
+                .maxOrNull()
+            if (newestDutyYear != null) {
+                item {
+                    TechnicalCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onNavigateToYearReview)
+                            .testTag("open-year-review")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("ROK NA TORACH", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Podsumuj $newestDutyYear", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Otwórz rok na torach")
+                        }
+                    }
+                }
+            }
             // Month Selector Banner
             item {
                 Spacer(modifier = Modifier.height(4.dp))

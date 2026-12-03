@@ -97,6 +97,8 @@ import pl.raillog.app.presentation.settings.SettingsScreen
 import pl.raillog.app.presentation.settings.SettingsViewModel
 import pl.raillog.app.presentation.statistics.StatisticsScreen
 import pl.raillog.app.presentation.statistics.StatisticsViewModel
+import pl.raillog.app.presentation.yearreview.YearReviewScreen
+import pl.raillog.app.presentation.yearreview.YearReviewViewModel
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -128,6 +130,7 @@ fun RailLogNavHost(
     }
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
     val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
+    val hiddenYearReview by preferences.hiddenYearReviewFlow.collectAsState()
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
     var pendingDestination by remember { mutableStateOf<String?>(null) }
     var focusPlanInSettings by remember { mutableStateOf(false) }
@@ -309,6 +312,11 @@ fun RailLogNavHost(
                 DashboardScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    hiddenYearReview = hiddenYearReview,
+                    onNavigateToYearReview = { year ->
+                        navController.navigate(Screen.YearReview.createRoute(year))
+                    },
+                    onDismissYearReviewBanner = { year -> preferences.hiddenYearReview = year },
                     onNavigateToNewDuty = { prefilledVehicle ->
                         val route = if (prefilledVehicle != null) {
                             val encoded = URLEncoder.encode(prefilledVehicle, StandardCharsets.UTF_8.toString())
@@ -358,7 +366,34 @@ fun RailLogNavHost(
                 deepLinks = listOf(navDeepLink { uriPattern = Screen.Statistics.deepLink })
             ) {
                 val vm: StatisticsViewModel = viewModel(factory = StatisticsViewModel.Factory(repository, planRepository))
-                StatisticsScreen(viewModel = vm, distanceEnabled = distanceEnabled)
+                StatisticsScreen(
+                    viewModel = vm,
+                    distanceEnabled = distanceEnabled,
+                    onNavigateToYearReview = {
+                        navController.navigate(Screen.YearReview.createRoute())
+                    }
+                )
+            }
+
+            composable(
+                route = Screen.YearReview.route,
+                arguments = listOf(
+                    navArgument("year") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                val initialYear = entry.arguments?.getString("year")?.toIntOrNull()
+                val vm: YearReviewViewModel = viewModel(
+                    factory = YearReviewViewModel.Factory(repository, initialYear)
+                )
+                YearReviewScreen(
+                    viewModel = vm,
+                    distanceEnabled = distanceEnabled,
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
 
             // Settings

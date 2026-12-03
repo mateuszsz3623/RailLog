@@ -196,7 +196,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `domain/insights/*`, testy `YearInReviewCalculatorTest.kt`, `CollectionCalculatorTest.kt`.
   Gotowe: testy na przypadkach brzegowych (pusty rok, przejście przez północ, przełom roku). Sprawdź: S.
 
-- [ ] **4.2 Ekran „Rok na torach"** [Sonnet]
+- [x] **4.2 Ekran „Rok na torach"** [Sonnet]
   `presentation/yearreview/YearReviewScreen.kt` + ViewModel: pionowy lub poziomy pager „stories" z 6–7 pełnoekranowymi kartami: intro „Twój rok <rok> na torach", godziny i służby, nadgodziny i nocki, ulubiona seria + liczba pojazdów, stacje i trasa, rekordy (najdłuższa służba, najwcześniejszy start, seria dni), **kilometry roku i najdłuższa trasa** (karta tylko gdy `distanceEnabled` i są km), finał z podsumowaniem. Tła z gradientami `heroGradient`, wielkie `AnimatedCounter`, pasek postępu stories u góry, tap w prawo i w lewo. Wybór roku (lata z danymi). Wejście z ekranu Statystyki (karta „Rok na torach") oraz baner na Starcie w grudniu i styczniu (z ukryciem przyciskiem X, flaga w `AppPreferences` na rok).
   Pliki: `presentation/yearreview/*`, `RailLogNavHost.kt`, `presentation/statistics/StatisticsScreen.kt`, `presentation/dashboard/DashboardScreen.kt`, testy zrzutów kart.
   Gotowe: zrzuty wszystkich kart z danymi demo. Sprawdź: S+Z.

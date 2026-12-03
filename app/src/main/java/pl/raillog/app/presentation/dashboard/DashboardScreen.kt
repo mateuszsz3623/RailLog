@@ -21,9 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -57,6 +60,7 @@ import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustratio
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.presentation.yearreview.yearReviewBannerYear
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -68,7 +72,11 @@ fun DashboardScreen(
     onNavigateToDutyDetail: (Long) -> Unit,
     onSaveFromPlan: (Long) -> Unit,
     onNavigateToSettings: () -> Unit = {},
-    distanceEnabled: Boolean = false
+    distanceEnabled: Boolean = false,
+    hiddenYearReview: Int? = null,
+    onNavigateToYearReview: ((Int) -> Unit)? = null,
+    onDismissYearReviewBanner: (Int) -> Unit = {},
+    today: LocalDate = LocalDate.now()
 ) {
     val nextPlanned by viewModel.nextPlanned.collectAsState()
     val latestDuty by viewModel.latestDuty.collectAsState()
@@ -78,7 +86,9 @@ fun DashboardScreen(
     val duties = dashboardState.duties
     val isLoading = dashboardState.isLoading
 
-    val today = LocalDate.now()
+    val yearReviewYear = yearReviewBannerYear(today)?.takeIf { year ->
+        year != hiddenYearReview && duties.any { it.date.year == year }
+    }
     val polishDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl"))
     val formattedToday = today.format(polishDateFormatter).replaceFirstChar { it.uppercase() }
 
@@ -99,6 +109,16 @@ fun DashboardScreen(
                 nextPlanned = nextPlanned,
                 onSaveFromPlan = { nextPlanned?.let { onSaveFromPlan(it.id) } }
             )
+        }
+
+        if (yearReviewYear != null && onNavigateToYearReview != null) {
+            item {
+                YearReviewBanner(
+                    year = yearReviewYear,
+                    onOpen = { onNavigateToYearReview(yearReviewYear) },
+                    onDismiss = { onDismissYearReviewBanner(yearReviewYear) }
+                )
+            }
         }
 
 
@@ -155,6 +175,34 @@ fun DashboardScreen(
 
         item {
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun YearReviewBanner(year: Int, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        onClick = onOpen
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Twój rok $year na torach", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Otwórz roczne podsumowanie", style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null)
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Ukryj podsumowanie roku $year")
+            }
         }
     }
 }

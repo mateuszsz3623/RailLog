@@ -9,6 +9,8 @@ class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
     private val _distanceEnabled = MutableStateFlow(preferences.getBoolean(KEY_DISTANCE_ENABLED, false))
     val distanceEnabledFlow: StateFlow<Boolean> = _distanceEnabled.asStateFlow()
+    private val _hiddenYearReview = MutableStateFlow(readHiddenYearReview())
+    val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
 
     var distanceEnabled: Boolean
         get() = preferences.getBoolean(KEY_DISTANCE_ENABLED, false)
@@ -16,6 +18,19 @@ class AppPreferences(context: Context) {
             preferences.edit().putBoolean(KEY_DISTANCE_ENABLED, value).apply()
             _distanceEnabled.value = value
         }
+
+    var hiddenYearReview: Int?
+        get() = readHiddenYearReview()
+        set(value) {
+            preferences.edit()
+                .putInt(KEY_HIDDEN_YEAR_REVIEW, value ?: NO_HIDDEN_YEAR_REVIEW)
+                .apply()
+            _hiddenYearReview.value = value
+        }
+
+    private fun readHiddenYearReview(): Int? =
+        preferences.getInt(KEY_HIDDEN_YEAR_REVIEW, NO_HIDDEN_YEAR_REVIEW)
+            .takeUnless { it == NO_HIDDEN_YEAR_REVIEW }
 
     var onboardingDone: Boolean
         get() = preferences.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -49,6 +64,8 @@ class AppPreferences(context: Context) {
         private const val KEY_DAILY_TIME = "daily_reminder_time"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DISTANCE_ENABLED = "distance_enabled"
+        private const val KEY_HIDDEN_YEAR_REVIEW = "hidden_year_review"
+        private const val NO_HIDDEN_YEAR_REVIEW = Int.MIN_VALUE
     }
 }
 

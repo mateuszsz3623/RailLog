@@ -11,11 +11,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onRoot
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -38,6 +43,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +63,13 @@ import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.data.repository.DutyRepositoryImpl
 import pl.raillog.app.data.repository.PlanRepositoryImpl
 import pl.raillog.app.domain.model.toDomain
+import pl.raillog.app.domain.model.toEntity
+import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.model.DutyLeg
+import pl.raillog.app.domain.insights.YearInReviewCalculator
+import pl.raillog.app.presentation.yearreview.YearReviewContent
+import pl.raillog.app.presentation.yearreview.YearReviewUiState
+import pl.raillog.app.presentation.yearreview.yearReviewBannerYear
 import pl.raillog.app.presentation.calendar.CalendarScreen
 import pl.raillog.app.presentation.calendar.CalendarViewModel
 import pl.raillog.app.presentation.dashboard.DashboardScreen
@@ -76,6 +89,7 @@ import pl.raillog.app.presentation.statistics.StatisticsViewModel
 import java.io.File
 import java.time.ZoneId
 import java.time.YearMonth
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -100,6 +114,9 @@ class ScreensScreenshotTest {
     private lateinit var appPreferences: pl.raillog.app.core.util.AppPreferences
     private var screenshotDutyId: Long = 0L
     private lateinit var latestDutyRoute: String
+    private lateinit var yearReviewDuties: List<Duty>
+    private var yearReviewState by mutableStateOf(YearReviewUiState())
+    private var openedReviewYear by mutableStateOf<Int?>(null)
 
     private var request by mutableStateOf(CaptureRequest(ScreenshotScreen.START, dark = false))
 
@@ -110,6 +127,8 @@ class ScreensScreenshotTest {
             .allowMainThreadQueries()
             .build()
         val demoDuties = DemoData.duties()
+        yearReviewDuties = yearReviewDemoDuties()
+        yearReviewState = yearReviewStateFor(2025)
         val savedDuties = runBlocking {
             database.dutyDao().insertAll(demoDuties)
             database.dutyDao().getAllDutiesSnapshot()
@@ -125,7 +144,10 @@ class ScreensScreenshotTest {
         screenshotDutyId = savedDuties.last().id
 
         val owner = composeRule.activity
-        appPreferences = pl.raillog.app.core.util.AppPreferences(owner).also { it.distanceEnabled = false }
+        appPreferences = pl.raillog.app.core.util.AppPreferences(owner).also {
+            it.distanceEnabled = false
+            it.hiddenYearReview = yearReviewBannerYear(LocalDate.now())
+        }
         dashboardViewModel = ViewModelProvider(owner, DashboardViewModel.Factory(dutyRepository, planRepository))
             .get(DashboardViewModel::class.java)
         historyViewModel = ViewModelProvider(owner, HistoryViewModel.Factory(dutyRepository))
@@ -145,6 +167,7 @@ class ScreensScreenshotTest {
 
         composeRule.setContent {
             val capture = request
+            val hiddenYearReview by appPreferences.hiddenYearReviewFlow.collectAsState()
             RailLogTheme(darkTheme = capture.dark) {
                 val density = LocalDensity.current
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -170,7 +193,15 @@ class ScreensScreenshotTest {
                             onNavigateToDutyDetail = {},
                             onSaveFromPlan = {},
                             onNavigateToSettings = {},
-                            distanceEnabled = capture.distanceEnabled
+                            distanceEnabled = capture.distanceEnabled,
+                            hiddenYearReview = hiddenYearReview,
+                            onNavigateToYearReview = if (capture.showYearReviewBanner) {
+                                { year -> openedReviewYear = year }
+                            } else {
+                                null
+                            },
+                            onDismissYearReviewBanner = { appPreferences.hiddenYearReview = it },
+                            today = capture.today
                         )
                         ScreenshotScreen.HISTORY -> HistoryScreen(
                             viewModel = historyViewModel,
@@ -190,6 +221,19 @@ class ScreensScreenshotTest {
                             onSaveSuccess = {}
                         )
                         ScreenshotScreen.STATISTICS -> StatisticsScreen(viewModel = statisticsViewModel, distanceEnabled = capture.distanceEnabled)
+                        ScreenshotScreen.YEAR_REVIEW -> key(
+                            capture.reviewPage,
+                            capture.distanceEnabled,
+                            capture.dark
+                        ) {
+                            YearReviewContent(
+                                state = yearReviewState,
+                                distanceEnabled = capture.distanceEnabled,
+                                onSelectYear = { year -> yearReviewState = yearReviewStateFor(year) },
+                                onNavigateBack = {},
+                                initialPage = capture.reviewPage
+                            )
+                        }
                         ScreenshotScreen.CALENDAR -> CalendarScreen(
                             viewModel = calendarViewModel,
                             onNavigateBack = {},
@@ -236,6 +280,216 @@ class ScreensScreenshotTest {
                     composeRule.onRoot().captureRoboImage(absolutePath)
                 }
             }
+        }
+    }
+
+    @Test
+    fun recordsEveryYearReviewCardWithKmInBothThemes() {
+        val expectedTitles = listOf(
+            "Twój rok 2025 na torach",
+            "W służbie",
+            "Dodatkowy czas i noce",
+            "Pojazdy i trasy",
+            "Twoje rekordy",
+            "Dystans roku",
+            "Dziękuję za ten rok"
+        )
+
+        for (dark in listOf(false, true)) {
+            expectedTitles.indices.forEach { page ->
+                composeRule.runOnUiThread {
+                    yearReviewState = yearReviewStateFor(2025)
+                    request = CaptureRequest(
+                        screen = ScreenshotScreen.YEAR_REVIEW,
+                        dark = dark,
+                        distanceEnabled = true,
+                        reviewPage = page
+                    )
+                }
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText(expectedTitles[page], substring = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithContentDescription("Karta ${page + 1} z 7").assertIsDisplayed()
+                composeRule.waitForIdle()
+                screenshotFile(
+                    ScreenshotScreen.YEAR_REVIEW,
+                    dark,
+                    variant = "card_${page + 1}"
+                ).apply {
+                    parentFile?.mkdirs()
+                    composeRule.onRoot().captureRoboImage(absolutePath)
+                }
+            }
+        }
+        composeRule.runOnUiThread {
+            yearReviewState = yearReviewStateFor(2025)
+            request = CaptureRequest(
+                screen = ScreenshotScreen.YEAR_REVIEW,
+                dark = false,
+                distanceEnabled = true,
+                reviewPage = 3,
+                fontScale = 1.3f
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Najczęstsza trasa").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(composeRule.onAllNodesWithText("Odwiedzone stacje").fetchSemanticsNodes().isNotEmpty())
+        composeRule.waitForIdle()
+        screenshotFile(ScreenshotScreen.YEAR_REVIEW, dark = false, variant = "font130").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
+        }
+    }
+
+    @Test
+    fun yearReviewSupportsYearSelectionTapAndSwipeAndKmCardCondition() {
+        composeRule.runOnUiThread {
+            yearReviewState = yearReviewStateFor(2025)
+            request = CaptureRequest(
+                screen = ScreenshotScreen.YEAR_REVIEW,
+                dark = false,
+                distanceEnabled = true
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój rok 2025 na torach").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("2024").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój rok 2024 na torach").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("2025").performClick()
+        composeRule.onNodeWithTag("year-review-pager").performTouchInput {
+            click(Offset(width * 0.75f, height * 0.5f))
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("W służbie").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("year-review-pager").performTouchInput {
+            click(Offset(width * 0.25f, height * 0.5f))
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój rok 2025 na torach").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Następna karta").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("W służbie").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("year-review-pager").performTouchInput { swipeLeft() }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Dodatkowy czas i noce").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.runOnUiThread {
+            request = CaptureRequest(
+                screen = ScreenshotScreen.YEAR_REVIEW,
+                dark = false,
+                distanceEnabled = false,
+                reviewPage = 5
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Dziękuję za ten rok").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(composeRule.onAllNodesWithText("Dystans roku").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun yearReviewShowsAnEmptyStateWithoutDuties() {
+        composeRule.runOnUiThread {
+            yearReviewState = YearReviewUiState(isLoading = false)
+            request = CaptureRequest(ScreenshotScreen.YEAR_REVIEW, dark = false)
+        }
+
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Nie masz jeszcze zarejestrowanych służb")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun yearReviewFitsLongAnnualHoursAtLargeFontScale() {
+        val state = yearReviewStateFor(2025)
+        composeRule.runOnUiThread {
+            yearReviewState = state.copy(
+                review = state.review?.copy(workedMinutes = 2300 * 60 + 45)
+            )
+            request = CaptureRequest(
+                screen = ScreenshotScreen.YEAR_REVIEW,
+                dark = false,
+                distanceEnabled = true,
+                reviewPage = 1,
+                fontScale = 1.3f
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("h 45 min", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        screenshotFile(ScreenshotScreen.YEAR_REVIEW, dark = false, variant = "hours_2300_font130").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
+        }
+    }
+
+    @Test
+    fun yearReviewBannerDismissalPersistsAndSeasonRuleUsesFixedDates() = runBlocking {
+        database.dutyDao().insertDuty(
+            Duty(date = LocalDate.of(2025, 12, 12), dutyDurationMinutes = 60).toEntity()
+        )
+        appPreferences.hiddenYearReview = null
+        composeRule.runOnUiThread {
+            request = CaptureRequest(
+                screen = ScreenshotScreen.START,
+                dark = false,
+                showYearReviewBanner = true,
+                today = LocalDate.of(2025, 12, 20)
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("Ukryj podsumowanie roku 2025")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Twój rok 2025 na torach").performClick()
+        assertEquals(2025, openedReviewYear)
+        composeRule.onNodeWithContentDescription("Ukryj podsumowanie roku 2025").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("Ukryj podsumowanie roku 2025")
+                .fetchSemanticsNodes().isEmpty()
+        }
+
+        assertEquals(2025, appPreferences.hiddenYearReview)
+        assertEquals(2025, AppPreferences(composeRule.activity).hiddenYearReview)
+        assertEquals(2025, yearReviewBannerYear(LocalDate.of(2025, 12, 20)))
+        assertEquals(2025, yearReviewBannerYear(LocalDate.of(2026, 1, 5)))
+        assertNull(yearReviewBannerYear(LocalDate.of(2026, 2, 1)))
+    }
+
+    @Test
+    fun statisticsOpensLatestYearReviewAndBackReturnsToStatistics() {
+        val latestYear = runBlocking {
+            dutyRepository.getAllDuties().first().maxOf { it.date.year }
+        }
+        composeRule.runOnUiThread {
+            request = CaptureRequest(ScreenshotScreen.START, dark = false, navHost = true)
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("DZIŚ", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Statystyki").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("open-year-review").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("open-year-review").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Twój rok $latestYear na torach").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Wróć").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("open-year-review").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -826,6 +1080,7 @@ class ScreensScreenshotTest {
         ScreenshotScreen.STATISTICS -> "ZESTAWIENIE OKRESU"
         ScreenshotScreen.SETTINGS -> "WYGLĄD"
         ScreenshotScreen.ONBOARDING -> "Twój dziennik służb"
+        ScreenshotScreen.YEAR_REVIEW -> "Twój rok 2025 na torach"
     }
 
     private fun screenshotFile(
@@ -852,7 +1107,10 @@ class ScreensScreenshotTest {
         val navHost: Boolean = false,
         val fontScale: Float? = null,
         val distanceEnabled: Boolean = false,
-        val deepLinkIntent: Intent? = null
+        val deepLinkIntent: Intent? = null,
+        val reviewPage: Int = 0,
+        val today: LocalDate = LocalDate.of(2025, 3, 1),
+        val showYearReviewBanner: Boolean = false
     )
 
     private enum class ScreenshotScreen(val fileName: String) {
@@ -863,6 +1121,88 @@ class ScreensScreenshotTest {
         STATISTICS("statistics"),
         CALENDAR("calendar"),
         SETTINGS("settings"),
-        ONBOARDING("onboarding")
+        ONBOARDING("onboarding"),
+        YEAR_REVIEW("year_review")
     }
+
+    private fun yearReviewStateFor(year: Int): YearReviewUiState {
+        val availableYears = yearReviewDuties.map { it.date.year }.distinct().sortedDescending()
+        return YearReviewUiState(
+            isLoading = false,
+            duties = yearReviewDuties,
+            availableYears = availableYears,
+            selectedYear = year,
+            review = YearInReviewCalculator.calculate(yearReviewDuties, year)
+        )
+    }
+
+    private fun yearReviewDemoDuties() = listOf(
+        Duty(
+            date = LocalDate.of(2025, 1, 1),
+            vehicleSeries = "ED160",
+            vehicleNumber = "012",
+            startTime = "04:45",
+            endTime = "12:35",
+            dutyDurationMinutes = 470,
+            overtimeMinutes = 35,
+            legs = listOf(
+                DutyLeg(
+                    startStation = "Warszawa Wschodnia",
+                    endStation = "Gdańsk Główny",
+                    trainNumber = "IC 501",
+                    vehicleSeries = "ED160",
+                    vehicleNumber = "012",
+                    distanceKm = 327.6
+                )
+            )
+        ),
+        Duty(
+            date = LocalDate.of(2025, 1, 2),
+            vehicleSeries = "ET22",
+            vehicleNumber = "023",
+            startTime = "22:00",
+            endTime = "06:00",
+            dutyDurationMinutes = 480,
+            overtimeMinutes = 40,
+            legs = listOf(
+                DutyLeg(
+                    startStation = "Gdańsk Główny",
+                    endStation = "Poznań Główny",
+                    trainNumber = "IC 702",
+                    vehicleSeries = "ET22",
+                    vehicleNumber = "023",
+                    distanceKm = 250.0
+                )
+            )
+        ),
+        Duty(
+            date = LocalDate.of(2025, 1, 2),
+            vehicleSeries = "ED160",
+            vehicleNumber = "014",
+            startTime = "09:00",
+            endTime = "11:00",
+            dutyDurationMinutes = 120,
+            legs = listOf(
+                DutyLeg(
+                    startStation = "Poznań Główny",
+                    endStation = "Wrocław Główny",
+                    trainNumber = "IC 703",
+                    vehicleSeries = "ED160",
+                    vehicleNumber = "014",
+                    distanceKm = 178.4
+                )
+            )
+        ),
+        Duty(
+            date = LocalDate.of(2024, 6, 15),
+            vehicleSeries = "EP09",
+            vehicleNumber = "044",
+            startTime = "06:00",
+            endTime = "13:00",
+            dutyDurationMinutes = 420,
+            legs = listOf(
+                DutyLeg("Kraków Główny", "Warszawa Centralna", "IC 400", distanceKm = 293.0)
+            )
+        )
+    )
 }
