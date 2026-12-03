@@ -101,6 +101,10 @@ class HistoryViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HistoryDutiesState())
 
+    /** Unfiltered source for collection and milestone summaries shown on the knowledge card. */
+    val allDuties: StateFlow<List<Duty>> = repository.getAllDuties()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val stationKnowledgeList: StateFlow<List<StationKnowledge>> = _knowledgeQuery
         .flatMapLatest { query ->

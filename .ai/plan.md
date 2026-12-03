@@ -206,7 +206,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: `core/share/*`, `res/xml/file_paths.xml`, `presentation/yearreview/*`, `presentation/statistics/*`, testy zrzutów kart udostępniania.
   Gotowe: zrzuty kart w obu formatach. Sprawdź: S+Z.
 
-- [ ] **4.4 Kolekcja** [Sonnet]
+- [x] **4.4 Kolekcja** [Sonnet]
   Zakładka „Karta szlaku" w Historii zostaje rozbudowana: sekcja „Kolekcja pojazdów" (siatka odznak serii: nazwa serii mono, liczba unikalnych numerów, data pierwszego razu, tap rozwija listę numerów), „Stacje" (lista z licznikami i pierwszą wizytą) i „Kamienie milowe" (zdobyte z datą, następny z paskiem postępu). Dane z `CollectionCalculator` i `Milestones` (4.1).
   Pliki: `presentation/history/*`.
   Gotowe: zrzut zakładki z danymi demo. Sprawdź: S+Z.

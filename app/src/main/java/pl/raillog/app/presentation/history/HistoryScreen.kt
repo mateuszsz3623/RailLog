@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +43,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -75,7 +78,9 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import pl.raillog.app.core.designsystem.PantographAmber
 import pl.raillog.app.core.designsystem.PantographAmberDark
@@ -91,6 +96,13 @@ import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.StationKnowledge
 import pl.raillog.app.domain.model.VehicleKnowledge
+import pl.raillog.app.domain.insights.CollectionCalculator
+import pl.raillog.app.domain.insights.MilestonesCalculator
+import pl.raillog.app.domain.insights.Milestone
+import pl.raillog.app.domain.insights.MilestoneCategory
+import pl.raillog.app.domain.insights.MilestoneProgress
+import pl.raillog.app.domain.insights.SeriesCollection
+import pl.raillog.app.domain.insights.StationCollection
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -114,6 +126,16 @@ fun HistoryScreen(
     val knowledgeQuery by viewModel.knowledgeQuery.collectAsState()
     val stationKnowledge by viewModel.stationKnowledgeList.collectAsState()
     val vehicleKnowledge by viewModel.vehicleKnowledgeList.collectAsState()
+    val allDuties by viewModel.allDuties.collectAsState()
+    val collection = remember(allDuties) { CollectionCalculator.calculate(allDuties) }
+    val milestones = remember(allDuties, distanceEnabled) {
+        MilestonesCalculator.calculate(allDuties, distanceEnabled)
+    }
+    val milestoneCategories = remember(milestones) {
+        (milestones.progress.map { it.category } + milestones.achieved.map { it.category })
+            .distinct()
+            .sortedBy { it.ordinal }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
@@ -376,66 +398,288 @@ fun HistoryScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (knowledgeType == KnowledgeType.STATIONS) {
-                    if (stationKnowledge.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bottom = 60.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (knowledgeQuery.isNotEmpty()) "Brak stacji o nazwie \"$knowledgeQuery\"" else "Brak zarejestrowanych stacji",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize().testTag("history-knowledge-list")
+                ) {
+                    if (knowledgeQuery.isNotBlank()) {
+                        knowledgeHistoryItems(knowledgeType, knowledgeQuery, stationKnowledge, vehicleKnowledge, onNavigateToDutyDetail)
+                    }
+
+                    item { SectionHeader("Kolekcja pojazdów") }
+                    if (collection.series.isEmpty()) {
+                        item { CollectionEmptyMessage("Pojazdy pojawią się po zapisaniu służby z serią.") }
                     } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(stationKnowledge, key = { it.stationName }) { item ->
-                                StationKnowledgeCard(
-                                    item = item,
-                                    onDutyClick = onNavigateToDutyDetail
-                                )
+                        item {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                maxItemsInEachRow = 2,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                collection.series.forEach { series ->
+                                    VehicleSeriesCard(series, Modifier.weight(1f))
+                                }
                             }
-                            item { Spacer(modifier = Modifier.height(20.dp)) }
                         }
                     }
-                } else {
-                    if (vehicleKnowledge.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bottom = 60.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (knowledgeQuery.isNotEmpty()) "Brak pojazdu \"$knowledgeQuery\"" else "Brak zarejestrowanych pojazdów",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                    item { SectionHeader("Stacje") }
+                    if (collection.stations.isEmpty()) {
+                        item { CollectionEmptyMessage("Odwiedzone stacje pojawią się tutaj.") }
+                    } else {
+                        items(collection.stations, key = { "collection-station-${it.station}" }) { item ->
+                            StationCollectionCard(item)
+                        }
+                    }
+
+                    item { SectionHeader("Kamienie milowe") }
+                    if (allDuties.isEmpty()) {
+                        item { CollectionEmptyMessage("Pierwsze osiągnięcia pojawią się po zapisaniu służb.") }
+                    } else {
+                        items(milestoneCategories, key = { "milestone-$it" }) { category ->
+                            MilestoneCategoryCard(
+                                category = category,
+                                progress = milestones.progress.firstOrNull { it.category == category },
+                                achieved = milestones.achieved.filter { it.category == category }
                             )
                         }
+                    }
+                    if (knowledgeQuery.isBlank()) {
+                        knowledgeHistoryItems(knowledgeType, knowledgeQuery, stationKnowledge, vehicleKnowledge, onNavigateToDutyDetail)
+                    }
+                    item { Spacer(modifier = Modifier.height(20.dp)) }
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.knowledgeHistoryItems(
+    knowledgeType: KnowledgeType,
+    query: String,
+    stationKnowledge: List<StationKnowledge>,
+    vehicleKnowledge: List<VehicleKnowledge>,
+    onDutyClick: (Long) -> Unit
+) {
+    item { SectionHeader(if (knowledgeType == KnowledgeType.STATIONS) "Ostatnie wizyty" else "Ostatnie prowadzenia") }
+    if (knowledgeType == KnowledgeType.STATIONS) {
+        if (stationKnowledge.isEmpty()) {
+            item {
+                CollectionEmptyMessage(
+                    if (query.isNotEmpty()) "Brak stacji o nazwie \"$query\"" else "Brak zarejestrowanych stacji"
+                )
+            }
+        } else {
+            items(stationKnowledge, key = { "knowledge-station-${it.stationName}" }) { item ->
+                StationKnowledgeCard(item = item, onDutyClick = onDutyClick)
+            }
+        }
+    } else if (vehicleKnowledge.isEmpty()) {
+        item {
+            CollectionEmptyMessage(
+                if (query.isNotEmpty()) "Brak pojazdu \"$query\"" else "Brak zarejestrowanych pojazdów"
+            )
+        }
+    } else {
+        items(vehicleKnowledge, key = { "knowledge-vehicle-${it.vehicleType}" }) { item ->
+            VehicleKnowledgeCard(item = item, onDutyClick = onDutyClick)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun CollectionEmptyMessage(message: String) {
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun VehicleSeriesCard(series: SeriesCollection, modifier: Modifier = Modifier) {
+    var expanded by remember(series.series) { mutableStateOf(false) }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("pl")) }
+    TechnicalCard(
+        accentColor = MaterialTheme.colorScheme.primary,
+        onClick = { expanded = !expanded },
+        modifier = modifier
+            .semantics {
+                stateDescription = if (expanded) "Rozwinięta lista numerów" else "Zwinięta lista numerów"
+                customActions = listOf(
+                    CustomAccessibilityAction(
+                        if (expanded) "Zwiń serię ${series.series}" else "Pokaż numery serii ${series.series}"
+                    ) {
+                        expanded = !expanded
+                        true
+                    }
+                )
+            }
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                text = series.series,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = if (series.vehicles.isEmpty()) "Brak zapisanego numeru" else "${series.vehicles.size} ${polishPlural(series.vehicles.size, "egzemplarz", "egzemplarze", "egzemplarzy")}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Pierwsza służba: ${series.firstDuty.format(dateFormatter)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (series.vehicles.isEmpty()) {
+                        Text("Nie zapisano numerów pojazdów w tej serii.", style = MaterialTheme.typography.labelSmall)
                     } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(vehicleKnowledge, key = { it.vehicleType }) { item ->
-                                VehicleKnowledgeCard(
-                                    item = item,
-                                    onDutyClick = onNavigateToDutyDetail
+                        series.vehicles.forEach { vehicle ->
+                            Column {
+                                Text(
+                                    text = "${series.series} ${vehicle.number}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Pierwsza służba: ${vehicle.firstDuty.format(dateFormatter)} · ${vehicle.dutyCount} ${polishPlural(vehicle.dutyCount, "służba", "służby", "służb")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(20.dp)) }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun StationCollectionCard(station: StationCollection) {
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("pl")) }
+    TechnicalCard(accentColor = MaterialTheme.colorScheme.secondary, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(station.station, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    "Pierwsza wizyta: ${station.firstVisited.format(dateFormatter)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                "${station.dutyCount} ${polishPlural(station.dutyCount, "służba", "służby", "służb")}",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun MilestoneCategoryCard(
+    category: MilestoneCategory,
+    progress: MilestoneProgress?,
+    achieved: List<Milestone>
+) {
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("pl")) }
+    val unit = when (category) {
+        MilestoneCategory.DUTIES -> "służb"
+        MilestoneCategory.SERIES -> "serii"
+        MilestoneCategory.NIGHTS -> "nocy"
+        MilestoneCategory.HOURS -> "godz."
+        MilestoneCategory.DISTANCE -> "km"
+    }
+    val title = when (category) {
+        MilestoneCategory.DUTIES -> "Służby"
+        MilestoneCategory.SERIES -> "Serie pojazdów"
+        MilestoneCategory.NIGHTS -> "Nocne służby"
+        MilestoneCategory.HOURS -> "Czas pracy"
+        MilestoneCategory.DISTANCE -> "Dystans"
+    }
+    val achievedLines = achieved.sortedBy { it.threshold }.map { milestone ->
+        "${milestoneQuantity(milestone.threshold, category, unit)} · ${milestone.achievedOn.format(dateFormatter)}"
+    }
+    TechnicalCard(accentColor = MaterialTheme.colorScheme.tertiary, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+            if (achievedLines.isNotEmpty()) {
+                Text("Zdobyto: ${achievedLines.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+            }
+            val nextThreshold = progress?.nextThreshold
+            if (progress != null && nextThreshold != null) {
+                val next = nextThreshold
+                val current = next * progress.progress
+                Text(
+                    "Następny próg: ${formatThreshold(next)} $unit · ${formatThreshold(current)} z ${formatThreshold(next)} $unit",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LinearProgressIndicator(
+                    progress = { progress.progress.toFloat() },
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        stateDescription = "${(progress.progress * 100).toInt()} procent do progu ${formatThreshold(next)} $unit"
+                    },
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            } else if (progress != null) {
+                Text("Wszystkie dostępne progi zdobyte.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun formatThreshold(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.forLanguageTag("pl"), "%.1f", value)
+
+private fun polishPlural(value: Int, one: String, few: String, many: String): String {
+    val lastTwoDigits = value % 100
+    val lastDigit = value % 10
+    return when {
+        value == 1 -> one
+        lastDigit in 2..4 && lastTwoDigits !in 12..14 -> few
+        else -> many
+    }
+}
+
+private fun milestoneQuantity(value: Double, category: MilestoneCategory, unit: String): String {
+    val count = formatThreshold(value)
+    val exactCount = value.toInt()
+    val noun = when (category) {
+        MilestoneCategory.DUTIES -> polishPlural(exactCount, "służba", "służby", "służb")
+        MilestoneCategory.SERIES -> polishPlural(exactCount, "seria", "serie", "serii")
+        MilestoneCategory.NIGHTS -> polishPlural(exactCount, "noc", "noce", "nocy")
+        else -> unit
+    }
+    return "$count $noun"
 }
 
 @Composable
