@@ -65,6 +65,9 @@ import pl.raillog.app.core.util.WorkingTimeNorm
 import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.core.share.ShareCardActionButton
 import pl.raillog.app.core.share.monthShareCardContent
+import pl.raillog.app.core.report.MonthlyReportExportButton
+import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.model.SeriesStatItem
 import pl.raillog.app.domain.distance.KmFormat
 import java.time.YearMonth
@@ -76,6 +79,8 @@ import java.util.Locale
 fun StatisticsScreen(
     viewModel: StatisticsViewModel,
     distanceEnabled: Boolean = false,
+    reportRepository: DutyRepository? = null,
+    reportPreferences: AppPreferences? = null,
     onNavigateToYearReview: () -> Unit = {}
 ) {
     val statisticsState by viewModel.statisticsState.collectAsState()
@@ -275,6 +280,18 @@ fun StatisticsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (selectedPeriod is SelectedPeriod.Month && reportRepository != null && reportPreferences != null) {
+                item {
+                    MonthlyReportExportButton(
+                        repository = reportRepository,
+                        preferences = reportPreferences,
+                        month = (selectedPeriod as SelectedPeriod.Month).yearMonth,
+                        distanceEnabled = distanceEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

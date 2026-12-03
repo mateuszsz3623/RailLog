@@ -100,6 +100,9 @@ import pl.raillog.app.core.util.PRIVACY_POLICY_URL
 import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
 import pl.raillog.app.core.calendar.CalendarSync
+import pl.raillog.app.core.report.MonthlyReportExportButton
+import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.repository.DutyRepository
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -113,7 +116,10 @@ fun SettingsScreen(
     onThemeModeChanged: (AppThemeMode) -> Unit,
     focusPlanSection: Boolean = false,
     onPlanSectionFocused: () -> Unit = {},
-    onNavigateToAbout: () -> Unit = {}
+    onNavigateToAbout: () -> Unit = {},
+    reportRepository: DutyRepository? = null,
+    reportPreferences: AppPreferences? = null,
+    distanceEnabled: Boolean = false
 ) {
     val context = LocalContext.current
     val isProcessing by viewModel.isProcessing.collectAsState()
@@ -592,6 +598,17 @@ fun SettingsScreen(
                             Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("GENERUJ PLIK CSV", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (reportRepository != null && reportPreferences != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonthlyReportExportButton(
+                                repository = reportRepository,
+                                preferences = reportPreferences,
+                                month = java.time.YearMonth.now(),
+                                distanceEnabled = distanceEnabled,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))

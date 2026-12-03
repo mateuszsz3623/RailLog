@@ -370,6 +370,8 @@ fun RailLogNavHost(
                 StatisticsScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    reportRepository = repository,
+                    reportPreferences = preferences,
                     onNavigateToYearReview = {
                         navController.navigate(Screen.YearReview.createRoute())
                     }
@@ -406,7 +408,10 @@ fun RailLogNavHost(
                     onThemeModeChanged = onThemeModeChanged,
                     focusPlanSection = focusPlanInSettings,
                     onPlanSectionFocused = { focusPlanInSettings = false }
-                    , onNavigateToAbout = { navController.navigate(Screen.About.route) }
+                    , onNavigateToAbout = { navController.navigate(Screen.About.route) },
+                    reportRepository = repository,
+                    reportPreferences = preferences,
+                    distanceEnabled = distanceEnabled
                 )
             }
 

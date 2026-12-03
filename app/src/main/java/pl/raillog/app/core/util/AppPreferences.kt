@@ -171,6 +171,9 @@ class AppPreferences(context: Context) {
     var driveLastBackupAt: Long
         get() = preferences.getLong("drive_last_backup_at", 0L)
         set(value) { preferences.edit().putLong("drive_last_backup_at", value).apply() }
+    var monthlyReportPersonName: String
+        get() = preferences.getString(KEY_MONTHLY_REPORT_PERSON_NAME, "").orEmpty()
+        set(value) { preferences.edit().putString(KEY_MONTHLY_REPORT_PERSON_NAME, value.take(120)).apply() }
     var driveLastDataUpdatedAt: Long
         get() = preferences.getLong("drive_last_data_updated_at", 0L)
         set(value) { preferences.edit().putLong("drive_last_data_updated_at", value).apply() }
@@ -233,6 +236,7 @@ class AppPreferences(context: Context) {
         private const val KEY_AFTER_DUTY_REMINDER = "after_duty_reminder"
         private const val KEY_DAILY_REMINDER = "daily_reminder"
         private const val KEY_DAILY_TIME = "daily_reminder_time"
+        private const val KEY_MONTHLY_REPORT_PERSON_NAME = "monthly_report_person_name"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DISTANCE_ENABLED = "distance_enabled"
         private const val KEY_HIDDEN_YEAR_REVIEW = "hidden_year_review"

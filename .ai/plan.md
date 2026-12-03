@@ -252,7 +252,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
   Pliki: nowe `domain/plan/*`, `core/plan/PlanRefreshWorker.kt` (lub w `core/reminder/` obok innych Workerów), `presentation/settings/*`, `AppPreferences`, testy `PlanUrlTest.kt` (normalizacja i walidacja URL) i `PlanImporterTest.kt`.
   Gotowe: testy zielone, import z pliku działa jak wcześniej (dotychczasowe testy zielone). Sprawdź: S.
 
-- [ ] **5.6 Raport miesięczny PDF** [Sonnet]
+- [x] **5.6 Raport miesięczny PDF** [Sonnet]
   `core/report/MonthlyReportBuilder` (czysty Kotlin): z miesiąca i służb robi wiersze (data, nr służby, od–do, czas, nadgodziny, trasa, pociągi, km gdy `distanceEnabled`) i podsumowanie (liczba służb, suma godzin, nadgodzin, km, norma miesiąca z `WorkingTimeNorm.kt`). `MonthlyReportPdf` rysuje A4 pionowo (595×842 pt) przez `android.graphics.pdf.PdfDocument`, bez bibliotek: nagłówek „RailLog · Raport służb · grudzień 2026", opcjonalnie imię i nazwisko (pole w dialogu, zapamiętane w `AppPreferences`), tabela z podziałem na strony i powtarzanym nagłówkiem, podsumowanie, stopka „Wygenerowano w RailLog · strona 1/2". Czcionki Inter i JetBrains Mono z `res/font`. Wejście: w Statystykach przy wybranym miesiącu „Raport PDF" i w Ustawieniach „Dane i kopie" obok eksportu CSV. Akcje: „Zapisz" (`CreateDocument("application/pdf")`) i „Udostępnij" (`ACTION_SEND` przez `FileProvider`).
   Pliki: nowe `core/report/*`, `presentation/statistics/*`, `presentation/settings/*`, `AppPreferences`, testy `MonthlyReportBuilderTest.kt` (sumy, przez północ, podział na strony) i, jeśli Robolectric obsługuje `PdfDocument`, test, że PDF ma > 0 stron.
   Gotowe: testy zielone. Sprawdź: S.
