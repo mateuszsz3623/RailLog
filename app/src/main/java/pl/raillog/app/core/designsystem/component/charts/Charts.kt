@@ -110,7 +110,7 @@ fun RingGauge(progress: Float, centerText: String, label: String, modifier: Modi
         if (animated.value > 0f) drawArc(Brush.sweepGradient(listOf(colors.primary.copy(alpha = .55f), colors.primary, colors.primary)), 135f, 270f * animated.value, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
-            val main = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = colors.onSurface.toArgb(); textAlign = android.graphics.Paint.Align.CENTER; textSize = 24.dp.toPx(); typeface = android.graphics.Typeface.create("sans-serif-medium", 0) }
+            val main = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = colors.onSurface.toArgb(); textAlign = android.graphics.Paint.Align.CENTER; textSize = 24.dp.toPx(); typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
             val small = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = colors.onSurfaceVariant.toArgb(); textAlign = android.graphics.Paint.Align.CENTER; textSize = 12.dp.toPx() }
             native.drawText(centerText, size.width / 2f, size.height / 2f, main)
             native.drawText(label, size.width / 2f, size.height / 2f + 22.dp.toPx(), small)
