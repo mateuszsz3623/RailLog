@@ -479,6 +479,21 @@ class ScreensScreenshotTest {
         assertEquals(2025, yearReviewBannerYear(LocalDate.of(2025, 12, 20)))
         assertEquals(2025, yearReviewBannerYear(LocalDate.of(2026, 1, 5)))
         assertNull(yearReviewBannerYear(LocalDate.of(2026, 2, 1)))
+
+        appPreferences.hiddenYearReview = null
+        composeRule.runOnUiThread {
+            request = CaptureRequest(
+                screen = ScreenshotScreen.START,
+                dark = false,
+                showYearReviewBanner = false,
+                today = LocalDate.of(2025, 12, 20)
+            )
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithContentDescription("Ukryj podsumowanie roku 2025")
+                .fetchSemanticsNodes().isEmpty()
+        }
+        assertTrue(composeRule.onAllNodesWithText("Twój rok 2025 na torach").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

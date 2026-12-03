@@ -137,7 +137,6 @@ fun RailLogNavHost(
     }
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
     val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
-    val hiddenYearReview by preferences.hiddenYearReviewFlow.collectAsState()
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
     var pendingDestination by remember { mutableStateOf<String?>(null) }
     var focusPlanInSettings by remember { mutableStateOf(false) }
@@ -324,11 +323,6 @@ fun RailLogNavHost(
                 DashboardScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
-                    hiddenYearReview = hiddenYearReview,
-                    onNavigateToYearReview = { year ->
-                        navController.navigate(Screen.YearReview.createRoute(year))
-                    },
-                    onDismissYearReviewBanner = { year -> preferences.hiddenYearReview = year },
                     onNavigateToNewDuty = { prefilledVehicle ->
                         val route = if (prefilledVehicle != null) {
                             val encoded = URLEncoder.encode(prefilledVehicle, StandardCharsets.UTF_8.toString())

@@ -295,3 +295,4 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 - [x] **D.1 Kilometry**. Domyślnie włączone przy braku zapisanego wyboru. Pole w formularzu jest na dole każdego odcinka.
 - [x] **D.2 Start i Ustawienia**. Aktualna ikona aplikacji na obu ekranach. Karty kopii wyżej niż eksport CSV, z odstępem między kopią na Dysku a kopią plikową.
 - [x] **D.3 Domyślny motyw**. RailLog używa ustawień motywu Androida, dopóki użytkownik nie wybierze trybu w aplikacji.
+- [x] **D.4 Okienko rocznego podsumowania**. Wyłączone na Starcie. Podsumowanie roku pozostaje w Statystykach.
