@@ -264,7 +264,7 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 
 ### Etap 6 — Gotowość do Google Play
 
-- [ ] **6.1 Wydanie** [Sonnet]
+- [x] **6.1 Wydanie** [Sonnet]
   `versionCode = 10`, `versionName = "3.0.0"`. Release: `isMinifyEnabled = true`, `isShrinkResources = true`. W `proguard-rules.pro` reguły dla klas `@Serializable` używanych w backupie JSON, dla Room (jeśli potrzebne), dla Glance/WorkManager/Play Services/Play Review i Update (zwykle wbudowane) i dla klas odpowiedzi Drive (5.3). Usuń `<uses-permission android.permission.VIBRATE>`, bo haptyka przez `performHapticFeedback` go nie wymaga. W `.github/workflows/build-apk.yml` dodaj `./gradlew bundleRelease` i upload AAB jako artefakt Actions (`raillog-release-aab`), bez zmiany publikowania APK.
   Pliki: `app/build.gradle.kts`, `app/proguard-rules.pro`, `AndroidManifest.xml`, `.github/workflows/build-apk.yml`.
   Gotowe: `assembleRelease` i `bundleRelease` przechodzą (bez podpisu lokalnie to OK), testy zielone, YAML poprawny. Sprawdź: `./gradlew assembleDebug testDebugUnitTest assembleRelease bundleRelease`.
