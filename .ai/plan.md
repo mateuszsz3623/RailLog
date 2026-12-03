@@ -293,3 +293,4 @@ Zrobić z RailLog aplikację, którą maszyniści w Polsce sami pobierają i pol
 ## Drobne zmiany po drodze
 
 - [x] **D.1 Kilometry**. Domyślnie włączone przy braku zapisanego wyboru. Pole w formularzu jest na dole każdego odcinka.
+- [x] **D.2 Start i Ustawienia**. Aktualna ikona aplikacji na obu ekranach. Karty kopii wyżej niż eksport CSV, z odstępem między kopią na Dysku a kopią plikową.

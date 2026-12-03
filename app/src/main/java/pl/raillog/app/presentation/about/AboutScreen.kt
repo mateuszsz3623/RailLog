@@ -54,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,10 +62,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import androidx.core.graphics.drawable.toBitmap
 import pl.raillog.app.BuildConfig
 import pl.raillog.app.R
 import pl.raillog.app.core.designsystem.component.HeroCard
+import pl.raillog.app.core.designsystem.component.RailLogAppIcon
 import pl.raillog.app.core.util.CONTACT_EMAIL
 import pl.raillog.app.core.util.FeedbackMail
 import pl.raillog.app.core.util.FeedbackType
@@ -79,11 +78,6 @@ import pl.raillog.app.core.util.PRIVACY_POLICY_URL
 @Composable
 fun AboutScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
-    val launcherIcon = remember(context) {
-        context.applicationInfo.loadIcon(context.packageManager)
-            .toBitmap(width = 192, height = 192)
-            .asImageBitmap()
-    }
     val clipboard = LocalClipboardManager.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -128,11 +122,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.size(80.dp)
             ) {
-                Image(
-                    launcherIcon,
-                    "Logo RailLog",
-                    Modifier.padding(4.dp)
-                )
+                RailLogAppIcon(Modifier.padding(4.dp))
             }
             Text("RailLog", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(

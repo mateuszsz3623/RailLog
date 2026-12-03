@@ -1059,6 +1059,30 @@ class ScreensScreenshotTest {
     }
 
     @Test
+    fun recordsLauncherIconAndSettingsBackupPrivacySectionsInBothThemes() {
+        for (dark in listOf(false, true)) {
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.START, dark) }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("DZIŚ").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.START, dark, variant = "app_icon").apply { parentFile?.mkdirs(); absolutePath })
+
+            composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.SETTINGS, dark) }
+            composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("WYGLĄD").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithTag("settings-list").performScrollToIndex(6)
+            composeRule.onNodeWithText("Kopia na Dysku Google").performScrollTo()
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.SETTINGS, dark, variant = "google_backup").apply { parentFile?.mkdirs(); absolutePath })
+            composeRule.onNodeWithText("Kopia zapasowa (Pełny backup)").performScrollTo()
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.SETTINGS, dark, variant = "local_backup").apply { absolutePath })
+            composeRule.onNodeWithTag("settings-list").performScrollToIndex(8)
+            composeRule.onNodeWithText("PRYWATNOŚĆ").performScrollTo()
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(screenshotFile(ScreenshotScreen.SETTINGS, dark, variant = "privacy").apply { absolutePath })
+        }
+    }
+
+    @Test
     fun recordsAboutAndFeedbackSheetInBothThemes() {
         for (dark in listOf(false, true)) {
             composeRule.runOnUiThread { request = CaptureRequest(ScreenshotScreen.ABOUT, dark) }

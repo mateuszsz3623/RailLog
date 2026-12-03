@@ -1,6 +1,5 @@
 package pl.raillog.app.presentation.dashboard
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,10 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import pl.raillog.app.R
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.designsystem.SignalGreen
 import pl.raillog.app.core.designsystem.component.BentoCard
@@ -46,6 +43,7 @@ import pl.raillog.app.core.designsystem.component.HeroCard
 import pl.raillog.app.core.designsystem.component.CockpitNumber
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.QuickChip
+import pl.raillog.app.core.designsystem.component.RailLogAppIcon
 import pl.raillog.app.core.designsystem.component.RailLogHeroButton
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
@@ -224,11 +222,7 @@ private fun TodayBentoCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_taktrail_logo),
-                contentDescription = "Logo RailLog",
-                modifier = Modifier.size(48.dp)
-            )
+            RailLogAppIcon(modifier = Modifier.size(48.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text("DZIŚ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

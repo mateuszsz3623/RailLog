@@ -82,8 +82,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +91,7 @@ import androidx.core.content.FileProvider
 import pl.raillog.app.BuildConfig
 import pl.raillog.app.R
 import pl.raillog.app.core.designsystem.AppThemeMode
+import pl.raillog.app.core.designsystem.component.RailLogAppIcon
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
@@ -565,86 +566,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 2: EXPORT
+            // Section 2: BACKUP & RESTORE
             item {
                 FormSectionHeader(title = "DANE I KOPIE")
-                FormSectionHeader(title = "EKSPORT DANYCH")
-                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TonalSectionIcon(Icons.Default.TableChart)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "Eksport do CSV (Excel)",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Polskie kodowanie UTF-8 z BOM, separator średnik (;). Bezproblemowe otwarcie w programie Excel.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = viewModel::exportCsv,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                        ) {
-                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("GENERUJ PLIK CSV", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-
-                        if (reportRepository != null && reportPreferences != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            MonthlyReportExportButton(
-                                repository = reportRepository,
-                                preferences = reportPreferences,
-                                month = java.time.YearMonth.now(),
-                                distanceEnabled = distanceEnabled,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "Eksport do JSON",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Czysty format strukturalny dla integracji i zaawansowanych kopii.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = viewModel::exportJson,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        ) {
-                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("POBIERZ JSON", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-
-            // Section 3: BACKUP & RESTORE
-            item {
                 FormSectionHeader(title = "KOPIA ZAPASOWA I PRZYWRACANIE")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -683,6 +607,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(16.dp))
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -779,6 +704,83 @@ fun SettingsScreen(
                 }
             }
 
+            // Section 3: EXPORT
+            item {
+                FormSectionHeader(title = "EKSPORT DANYCH")
+                TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TonalSectionIcon(Icons.Default.TableChart)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Eksport do CSV (Excel)",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Polskie kodowanie UTF-8 z BOM, separator średnik (;). Bezproblemowe otwarcie w programie Excel.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = viewModel::exportCsv,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                        ) {
+                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("GENERUJ PLIK CSV", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+
+                        if (reportRepository != null && reportPreferences != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonthlyReportExportButton(
+                                repository = reportRepository,
+                                preferences = reportPreferences,
+                                month = java.time.YearMonth.now(),
+                                distanceEnabled = distanceEnabled,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Eksport do JSON",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Czysty format strukturalny dla integracji i zaawansowanych kopii.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = viewModel::exportJson,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ) {
+                            Icon(imageVector = Icons.Default.FileDownload, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("POBIERZ JSON", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
             // Section 4: PRIVACY & ABOUT
             item {
                 FormSectionHeader(title = "PRYWATNOŚĆ")
@@ -797,11 +799,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_taktrail_logo),
-                                    contentDescription = "Logo RailLog",
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                RailLogAppIcon(modifier = Modifier.fillMaxSize())
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
