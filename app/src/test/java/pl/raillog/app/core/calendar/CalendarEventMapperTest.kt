@@ -10,16 +10,21 @@ import java.time.LocalDate
 
 class CalendarEventMapperTest {
     @Test
-    fun mapsOvernightDutyAndFullRouteWithRailLogSourceMarker() {
+    fun mapsOvernightDutyAndFullRouteWithReadableDescriptionAndStableUid() {
         val duty = Duty(id = 42, date = LocalDate.of(2026, 12, 3), dutyCode = "135", startTime = "22:00", endTime = "06:00",
-            legs = listOf(DutyLeg("Warszawa Wsch.", "Łódź", "IC 123"), DutyLeg("Łódź", "Kraków Gł.", "IC 456")))
+            legs = listOf(
+                DutyLeg("Warszawa Wsch.", "Łódź", "IC 123", "EU160", "041"),
+                DutyLeg("Łódź", "Kraków Gł.", "IC 456")
+            ))
         val event = CalendarEventMapper.fromDuty(duty)
 
         assertEquals("Służba 135 · Warszawa Wsch. → Łódź → Kraków Gł.", event.title)
         assertEquals(8 * 60 * 60_000L, event.endMillis - event.startMillis)
         assertEquals("Europe/Warsaw", event.timeZone)
-        assertTrue(event.description.contains("#raillog\n#raillog-duty-42"))
-        assertTrue(event.description.contains("Pociągi: IC 123, IC 456"))
+        assertEquals("Pociągi: IC 123, IC 456\nPojazdy: EU160-041", event.description)
+        assertFalse(event.description.contains("#raillog"))
+        assertEquals("raillog-duty-42@pl.raillog.app", event.uid2445)
+        assertFalse(event.description.contains("#raillog"))
     }
 
     @Test
@@ -28,7 +33,8 @@ class CalendarEventMapperTest {
         assertTrue(event.allDay)
         assertEquals("UTC", event.timeZone)
         assertEquals(24 * 60 * 60_000L, event.endMillis - event.startMillis)
-        assertTrue(event.description.contains("#raillog-duty-7"))
+        assertEquals("", event.description)
+        assertEquals("raillog-duty-7@pl.raillog.app", event.uid2445)
     }
 
     @Test

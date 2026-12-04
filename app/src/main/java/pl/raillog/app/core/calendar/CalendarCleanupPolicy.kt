@@ -3,6 +3,13 @@ package pl.raillog.app.core.calendar
 object CalendarCleanupPolicy {
     private val sourceTag = Regex("#raillog-(?:plan|duty)-\\d+")
     private val dutySourceTag = Regex("#raillog-duty-\\d+")
+    private val dutyUid = Regex("raillog-duty-(\\d+)@pl\\.raillog\\.app")
+
+    fun uidForDuty(dutyId: Long): String = "raillog-duty-$dutyId@pl.raillog.app"
+
+    fun dutyIdFromUid(uid: String): Long? = dutyUid.matchEntire(uid)?.groupValues?.get(1)?.toLongOrNull()
+
+    fun hasRailLogUid(uid: String): Boolean = dutyIdFromUid(uid) != null
 
     fun hasRailLogSource(description: String): Boolean {
         val lines = description.lineSequence().map(String::trim).toList()
@@ -19,5 +26,11 @@ object CalendarCleanupPolicy {
         return description.lineSequence().map(String::trim).firstOrNull(dutySourceTag::matches)
             ?.removePrefix("#raillog-duty-")?.toLongOrNull()
     }
+
+    fun dutySourceId(description: String, uid2445: String): Long? =
+        dutyIdFromUid(uid2445) ?: dutySourceId(description)
+
+    fun hasRailLogSource(description: String, uid2445: String): Boolean =
+        hasRailLogSource(description) || hasRailLogUid(uid2445)
 
 }

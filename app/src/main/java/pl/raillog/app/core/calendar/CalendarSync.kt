@@ -27,15 +27,13 @@ object CalendarSync {
     private val eventColumns = arrayOf(
         CalendarContract.Events._ID,
         CalendarContract.Events.DESCRIPTION,
-        CalendarContract.Events.DTSTART,
-        CalendarContract.Events.ALL_DAY
+        CalendarContract.Events.UID_2445
     )
 
     private data class ActiveEvent(
         val id: Long,
         val description: String,
-        val startMillis: Long,
-        val allDay: Boolean
+        val uid2445: String
     )
 
     private data class DeleteResult(val success: Boolean, val deletedCount: Int)
@@ -67,7 +65,7 @@ object CalendarSync {
             val existing = queryActiveEvents(context, calendarId)
                 ?: return@withLock CalendarAddResult(0, 0, unique.size)
             val known = existing.mapNotNull { event ->
-                CalendarCleanupPolicy.dutySourceId(event.description)
+                CalendarCleanupPolicy.dutySourceId(event.description, event.uid2445)
             }.toSet()
             val pending = unique.filter { it.id !in known }
             val already = unique.size - pending.size
@@ -83,6 +81,7 @@ object CalendarSync {
                         put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
                         put(CalendarContract.Events.EVENT_TIMEZONE, event.timeZone)
                         put(CalendarContract.Events.DESCRIPTION, event.description)
+                        put(CalendarContract.Events.UID_2445, event.uid2445)
                     }
                     ContentProviderOperation.newInsert(CalendarContract.Events.CONTENT_URI).withValues(values).build()
                 }
@@ -95,7 +94,9 @@ object CalendarSync {
                 } catch (_: Exception) {
                     val persistedEvents = runCatching { queryActiveEvents(context, calendarId) }.getOrNull()
                         ?: return@withLock CalendarAddResult(inserted, already, pending.size - inserted)
-                    val persisted = persistedEvents.mapNotNull { CalendarCleanupPolicy.dutySourceId(it.description) }.toSet()
+                    val persisted = persistedEvents.mapNotNull {
+                        CalendarCleanupPolicy.dutySourceId(it.description, it.uid2445)
+                    }.toSet()
                     inserted = pending.count { it.id in persisted && it.id !in known }
                     return@withLock CalendarAddResult(inserted, already, pending.size - inserted)
                 }
@@ -114,7 +115,9 @@ object CalendarSync {
         runCatching {
             val activeEvents = queryActiveEvents(context, calendarId)
                 ?: return@runCatching CalendarClearResult(false)
-            val ids = activeEvents.filter { CalendarCleanupPolicy.hasRailLogSource(it.description) }.map(ActiveEvent::id)
+            val ids = activeEvents.filter {
+                CalendarCleanupPolicy.hasRailLogSource(it.description, it.uid2445)
+            }.map(ActiveEvent::id)
             val deletion = deleteEventsById(context, calendarId, ids)
             if (!deletion.success) return@runCatching CalendarClearResult(false, deletedCount = deletion.deletedCount)
             CalendarClearResult(success = true, deletedCount = deletion.deletedCount)
@@ -131,7 +134,13 @@ object CalendarSync {
         )?.use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
-                    add(ActiveEvent(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getLong(2), cursor.getInt(3) != 0))
+                    add(
+                        ActiveEvent(
+                            id = cursor.getLong(0),
+                            description = cursor.getString(1).orEmpty(),
+                            uid2445 = cursor.getString(2).orEmpty()
+                        )
+                    )
                 }
             }
         }

@@ -64,9 +64,11 @@ class CalendarSyncProviderTest {
         val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
         provider.addCalendar(10)
         provider.addCalendar(20)
-        val otherCalendarId = provider.addEvent(20, "Other calendar", "#raillog\n#raillog-duty-77", today)
         val dutyId = app.dutyRepository.saveDuty(
             Duty(date = today.minusDays(100), startTime = "22:00", endTime = "02:00", dutyDurationMinutes = 240)
+        )
+        val otherCalendarId = provider.addEvent(
+            20, "Other calendar", "", today, CalendarCleanupPolicy.uidForDuty(dutyId)
         )
         val duty = app.dutyRepository.getAllDuties().first().single()
         val first = CalendarSync.addDuties(app, 10, listOf(duty))
@@ -76,10 +78,57 @@ class CalendarSyncProviderTest {
         assertTrue(retry.success)
         assertEquals(0, retry.added)
         assertEquals(1, retry.alreadyPresent)
-        assertEquals(1, provider.activeEvents(10).count { it.description.contains("#raillog-duty-$dutyId") })
+        assertEquals(1, provider.activeEvents(10).count {
+            it.uid2445 == CalendarCleanupPolicy.uidForDuty(dutyId)
+        })
         assertTrue(provider.activeEvents(20).any { it.id == otherCalendarId })
-        assertEquals(0, provider.activeEvents(10).single().allDay)
-        assertTrue(provider.activeEvents(10).single().endMillis > provider.activeEvents(10).single().startMillis)
+        val inserted = provider.activeEvents(10).single()
+        assertEquals("", inserted.description)
+        assertEquals(CalendarCleanupPolicy.uidForDuty(dutyId), inserted.uid2445)
+        assertEquals(0, inserted.allDay)
+        assertTrue(inserted.endMillis > inserted.startMillis)
+    }
+
+    @Test
+    fun legacyDescriptionStillDeduplicatesNewDutyAddition() = runBlocking {
+        val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
+        provider.addCalendar(10)
+        val dutyId = app.dutyRepository.saveDuty(
+            Duty(date = today, startTime = "07:00", endTime = "08:00")
+        )
+        provider.addEvent(10, "Old visible event", "#raillog\n#raillog-duty-$dutyId", today)
+        val duty = app.dutyRepository.getAllDuties().first().single()
+
+        val result = CalendarSync.addDuties(app, 10, listOf(duty))
+
+        assertTrue(result.success)
+        assertEquals(0, result.added)
+        assertEquals(1, result.alreadyPresent)
+        assertEquals(1, provider.activeEvents(10).size)
+    }
+
+    @Test
+    fun cleanupDeletesNewAndLegacyRailLogEventsButProtectsForeignUidAndOtherCalendars() = runBlocking {
+        val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
+        provider.addCalendar(10)
+        provider.addCalendar(20)
+        val newEvent = provider.addEvent(
+            10, "Plain title", "Pociągi: IC 11", today, CalendarCleanupPolicy.uidForDuty(101)
+        )
+        val oldEvent = provider.addEvent(10, "Old", "#raillog\n#raillog-duty-102", today)
+        val foreignUid = provider.addEvent(10, "Foreign", "Pociągi: IC 12", today, "raillog-duty-103@other.example")
+        val otherCalendarEvent = provider.addEvent(
+            20, "Other calendar", "", today, CalendarCleanupPolicy.uidForDuty(104)
+        )
+        prefs.calendarId = 10
+
+        val result = CalendarSync.removeRailLogEvents(app)
+
+        assertTrue(result.success)
+        assertEquals(2, result.deletedCount)
+        assertTrue(provider.activeEvents(10).any { it.id == foreignUid })
+        assertTrue(provider.activeEvents(20).any { it.id == otherCalendarEvent })
+        assertFalse(provider.activeEvents(10).any { it.id == newEvent || it.id == oldEvent })
     }
 
     @Test
@@ -183,6 +232,7 @@ class CalendarSyncProviderTest {
             val endMillis: Long,
             val allDay: Int,
             val timeZone: String,
+            val uid2445: String,
             var deleted: Int = 0
         )
 
@@ -214,10 +264,10 @@ class CalendarSyncProviderTest {
             calendars += CalendarRow(id, "Calendar $id", "account$id@example.test", CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR)
         }
 
-        fun addEvent(calendarId: Long, title: String, description: String, date: LocalDate): Long {
+        fun addEvent(calendarId: Long, title: String, description: String, date: LocalDate, uid2445: String = ""): Long {
             val id = nextId++
             val start = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
-            events += EventRow(id, calendarId, title, description, start, start + 3_600_000, 1, "UTC")
+            events += EventRow(id, calendarId, title, description, start, start + 3_600_000, 1, "UTC", uid2445)
             return id
         }
 
@@ -253,6 +303,7 @@ class CalendarSyncProviderTest {
                         CalendarContract.Events.ALL_DAY -> row.allDay
                         CalendarContract.Events.EVENT_TIMEZONE -> row.timeZone
                         CalendarContract.Events.DELETED -> row.deleted
+                        CalendarContract.Events.UID_2445 -> row.uid2445
                         else -> null
                     } })
                 }
@@ -272,7 +323,8 @@ class CalendarSyncProviderTest {
                 startMillis = values.getAsLong(CalendarContract.Events.DTSTART) ?: 0L,
                 endMillis = values.getAsLong(CalendarContract.Events.DTEND) ?: 0L,
                 allDay = values.getAsInteger(CalendarContract.Events.ALL_DAY) ?: 0,
-                timeZone = values.getAsString(CalendarContract.Events.EVENT_TIMEZONE).orEmpty()
+                timeZone = values.getAsString(CalendarContract.Events.EVENT_TIMEZONE).orEmpty(),
+                uid2445 = values.getAsString(CalendarContract.Events.UID_2445).orEmpty()
             )
             events += row
             return ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, row.id)
