@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,12 +36,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -58,24 +64,43 @@ import pl.raillog.app.core.designsystem.component.BentoCard
 import pl.raillog.app.core.designsystem.component.RailLogHeroButton
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import android.content.Intent
 import pl.raillog.app.domain.model.DutyLeg
+import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.KmFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun DutyDetailScreen(
     viewModel: DutyDetailViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToEdit: (Long) -> Unit
+    onNavigateToEdit: (Long) -> Unit,
+    onNavigateToDuplicate: (Long) -> Unit = {},
+    onDutyDeleted: (Duty) -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    distanceEnabled: Boolean = false
 ) {
-    val duty by viewModel.duty.collectAsState()
+    val detailState by viewModel.detailState.collectAsState()
+    val duty = detailState.duty
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amberAccent = if (isDark) PantographAmber else PantographAmberDark
 
+    LaunchedEffect(Unit) {
+        viewModel.errorEvent.collect { snackbarHostState.showSnackbar(it) }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -90,7 +115,29 @@ fun DutyDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showDeleteConfirmDialog = true }) {
+                    duty?.let { currentDuty ->
+                        IconButton(onClick = {
+                            val text = buildString {
+                                appendLine("Data: ${currentDuty.date}")
+                                appendLine("Godziny: ${currentDuty.startTime.orEmpty()} — ${currentDuty.endTime.orEmpty()}")
+                                appendLine("Trasa: ${currentDuty.displayRouteWithPassengers}")
+                                appendLine("Pociągi: ${currentDuty.displayTrains}")
+                                append("Pojazdy: ${currentDuty.displayAllVehicles}")
+                                if (distanceEnabled && detailState.distance.kilometers > 0) append("\nKilometry: ${KmFormat.format(detailState.distance.kilometers)}")
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Udostępnij służbę"))
+                        }) {
+                            Icon(Icons.Default.Share, contentDescription = "Udostępnij")
+                        }
+                        IconButton(onClick = { onNavigateToDuplicate(currentDuty.id) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplikuj na dziś")
+                        }
+                    }
+                    IconButton(onClick = { showDeleteConfirmDialog = true }, enabled = duty != null) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Usuń służbę",
@@ -143,7 +190,7 @@ fun DutyDetailScreen(
             }
         }
     ) { paddingValues ->
-        if (duty == null) {
+        if (detailState.isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -151,6 +198,18 @@ fun DutyDetailScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "Ładowanie danych służby...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (duty == null) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("Nie znaleziono służby", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(12.dp))
+                Text("Ten wpis mógł zostać usunięty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = onNavigateBack) { Text("Wróć do listy") }
             }
         } else {
             val d = duty!!
@@ -193,7 +252,8 @@ fun DutyDetailScreen(
                                 Text(
                                     text = formattedDate,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.detailSharedElement(sharedTransitionScope, animatedVisibilityScope, "duty-${d.id}-date")
                                 )
                                 d.displayDutyCode?.let { code ->
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -216,7 +276,8 @@ fun DutyDetailScreen(
                                         Text(
                                             text = timeRange,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.detailSharedElement(sharedTransitionScope, animatedVisibilityScope, "duty-${d.id}-time")
                                         )
                                     }
                                 }
@@ -264,11 +325,12 @@ fun DutyDetailScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = d.displayRoute,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(d.displayRouteWithPassengers, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (distanceEnabled && detailState.distance.kilometers > 0) {
+                                        Text("Razem: ${KmFormat.format(detailState.distance.kilometers)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(14.dp))
 
@@ -285,7 +347,10 @@ fun DutyDetailScreen(
                                             index = index,
                                             leg = leg,
                                             fallbackVehicle = d.displayVehicle,
-                                            isLast = index == d.legs.size - 1
+                                            isLast = index == d.legs.size - 1,
+                                            distanceText = if (distanceEnabled && !d.legs[index].isPassenger) {
+                                                d.legs[index].distanceKm?.let(KmFormat::format)
+                                            } else null
                                         )
                                     }
                                 }
@@ -384,12 +449,12 @@ fun DutyDetailScreen(
                 Icon(imageVector = Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             },
             title = { Text(text = "Usunąć tę służbę?", fontWeight = FontWeight.Bold) },
-            text = { Text("Wpis zostanie trwale usunięty z Twojego dziennika. Operacji nie można cofnąć.") },
+            text = { Text("Wpis zostanie usunięty z dziennika. Możesz cofnąć usunięcie ze Snackbaru.") },
             confirmButton = {
                 Button(
                     onClick = {
                         showDeleteConfirmDialog = false
-                        viewModel.deleteDuty(onDeleted = onNavigateBack)
+                        viewModel.deleteDuty { deletedDuty -> onDutyDeleted(deletedDuty) }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -414,7 +479,8 @@ private fun LegTimelineItem(
     index: Int,
     leg: DutyLeg,
     fallbackVehicle: String,
-    isLast: Boolean
+    isLast: Boolean,
+    distanceText: String? = null
 ) {
     Row(
         modifier = Modifier
@@ -466,6 +532,9 @@ private fun LegTimelineItem(
                     text = "ODCINEK ${index + 1}",
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (leg.isPassenger) {
+                    StatusBadge(text = "PAS", color = MaterialTheme.colorScheme.secondary)
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -475,9 +544,14 @@ private fun LegTimelineItem(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (distanceText != null) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(distanceText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
 
             // Locomotive assigned to this specific leg
-            val legVehicle = if (leg.displayVehicle != "—") leg.displayVehicle else fallbackVehicle
+            val legVehicle = if (leg.isPassenger) "—"
+                else if (leg.displayVehicle != "—") leg.displayVehicle else fallbackVehicle
             if (legVehicle != "—") {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,4 +620,16 @@ private fun cockpitHoursMinutes(minutes: Int?): Pair<String, String?> = when {
     minutes / 60 > 0 && minutes % 60 > 0 -> "${minutes / 60}h" to "${minutes % 60}m"
     minutes / 60 > 0 -> "${minutes / 60}h" to null
     else -> "$minutes" to "min"
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.detailSharedElement(
+    scope: SharedTransitionScope?,
+    visibilityScope: AnimatedVisibilityScope?,
+    key: String
+): Modifier = if (scope == null || visibilityScope == null) {
+    this
+} else {
+    with(scope) { this@detailSharedElement.sharedElement(rememberSharedContentState(key), visibilityScope) }
 }

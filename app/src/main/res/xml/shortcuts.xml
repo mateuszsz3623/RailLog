@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_duty"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_duty"
+        android:shortcutShortLabel="@string/shortcut_new_duty_short"
+        android:shortcutLongLabel="@string/shortcut_new_duty_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="pl.raillog.app.MainActivity"
+            android:data="raillog://new" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="calendar"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calendar"
+        android:shortcutShortLabel="@string/shortcut_calendar_short"
+        android:shortcutLongLabel="@string/shortcut_calendar_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="pl.raillog.app.MainActivity"
+            android:data="raillog://calendar" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="statistics"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_statistics"
+        android:shortcutShortLabel="@string/shortcut_statistics_short"
+        android:shortcutLongLabel="@string/shortcut_statistics_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_target_package"
+            android:targetClass="pl.raillog.app.MainActivity"
+            android:data="raillog://statistics" />
+    </shortcut>
+</shortcuts>

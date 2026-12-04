@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">RailLog Debug</string>
+    <string name="shortcut_target_package">pl.raillog.app.debug</string>
 </resources>

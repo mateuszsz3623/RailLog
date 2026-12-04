@@ -9,7 +9,9 @@ data class DutyLeg(
     val endStation: String = "",
     val trainNumber: String = "",
     val vehicleSeries: String? = null,
-    val vehicleNumber: String? = null
+    val vehicleNumber: String? = null,
+    val distanceKm: Double? = null,
+    val isPassenger: Boolean = false
 ) {
     val vehicleType: String
         get() = VehicleStringParser.extractVehicleType(vehicleSeries, vehicleNumber)

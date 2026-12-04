@@ -68,6 +68,7 @@ jobs:
         run: |
           ./gradlew assembleDebug
           ./gradlew assembleRelease
+          ./gradlew bundleRelease
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -97,6 +98,13 @@ jobs:
         with:
           name: raillog-release-apk
           path: dist/RailLog-release.apk
+          if-no-files-found: warn
+
+      - name: Upload Release AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: raillog-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: warn
 
       - name: Publish GitHub Release (Tag Release)

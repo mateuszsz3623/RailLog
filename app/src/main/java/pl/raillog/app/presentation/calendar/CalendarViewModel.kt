@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.DistanceTotals
+import pl.raillog.app.domain.distance.DistanceTotal
 import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
@@ -19,6 +21,9 @@ class CalendarViewModel(
     repository: DutyRepository,
     planRepository: PlanRepository
 ) : ViewModel() {
+
+    fun distanceForDay(date: LocalDate): DistanceTotal = DistanceTotals.forDay(duties.value, date)
+    fun distanceForMonth(month: YearMonth): DistanceTotal = DistanceTotals.forMonth(duties.value, month)
 
     val duties: StateFlow<List<Duty>> = repository.getAllDuties()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -42,6 +47,13 @@ class CalendarViewModel(
 
     fun selectDate(date: LocalDate) {
         _selectedDate.value = date
+        _yearMonth.value = YearMonth.from(date)
+    }
+
+    fun selectMonth(month: YearMonth) {
+        _yearMonth.value = month
+        val selectedDay = _selectedDate.value.dayOfMonth.coerceAtMost(month.lengthOfMonth())
+        _selectedDate.value = month.atDay(selectedDay)
     }
 
     class Factory(

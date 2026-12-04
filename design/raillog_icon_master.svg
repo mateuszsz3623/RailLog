@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e4e9ee"/><stop offset=".35" stop-color="#929eaa"/><stop offset=".7" stop-color="#e8edf1"/><stop offset="1" stop-color="#77838e"/></linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1c2025"/><stop offset="1" stop-color="#080a0d"/></linearGradient>
+    <radialGradient id="green"><stop stop-color="#65ffac"/><stop offset=".72" stop-color="#00e96d"/><stop offset="1" stop-color="#00833e"/></radialGradient>
+    <radialGradient id="off"><stop stop-color="#242a30"/><stop offset="1" stop-color="#0c0f12"/></radialGradient>
+  </defs>
+  <rect width="108" height="108" fill="#0c111a"/>
+  <g transform="translate(54 54) scale(.87) translate(-54 -54)">
+    <!-- Slim post, painted lower red band -->
+    <path d="M49 75h10v13H49z" fill="url(#steel)"/><path d="M49 82h10v6H49z" fill="#d71927"/>
+    <!-- Narrow faceted housing; broad metal return on the left -->
+    <path d="M42 19h23l5 6v46l-6 7H40l-5-7V28z" fill="#6e7a86" stroke="#e1e6eb" stroke-width=".8"/>
+    <path d="M42 20h23l-5 5H43l-7 8v-5z" fill="#dbe2e8"/>
+    <path d="M36 33l7-8v48l-7-7z" fill="url(#steel)"/>
+    <path d="M43 25h27v46l-6 7H43z" fill="url(#face)"/>
+    <!-- Distinct projecting hood extending to the right -->
+    <path d="M43 29l8-6h23l4 5H51L43 44z" fill="#e2e7ec"/>
+    <path d="M43 29h35l-5 5H51L43 44z" fill="#8d99a4"/>
+    <!-- Recessed upper lens -->
+    <circle cx="57" cy="43" r="8.5" fill="#07090c" stroke="#394149" stroke-width="1.2"/>
+    <circle cx="57" cy="43" r="6.8" fill="url(#off)"/>
+    <!-- Green proceed aspect with subtle lens reflection -->
+    <circle cx="57" cy="62" r="9.3" fill="#11161a" stroke="url(#steel)" stroke-width="1.7"/>
+    <circle cx="57" cy="62" r="7.6" fill="url(#green)"/>
+    <path d="M53 59.5q3-3 6 0" fill="none" stroke="#d7ffe8" stroke-width=".8" stroke-linecap="round" opacity=".55"/>
+  </g>
+</svg>
