@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.YearMonth
 
 class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
@@ -13,6 +14,12 @@ class AppPreferences(context: Context) {
     }
     private val _distanceEnabled = MutableStateFlow(readDistanceEnabled())
     val distanceEnabledFlow: StateFlow<Boolean> = _distanceEnabled.asStateFlow()
+    private val _kilometerAmountsEnabled = MutableStateFlow(preferences.getBoolean(KEY_KILOMETER_AMOUNTS_ENABLED, false))
+    val kilometerAmountsEnabledFlow: StateFlow<Boolean> = _kilometerAmountsEnabled.asStateFlow()
+    private val _kilometerRateGrosz = MutableStateFlow(preferences.getLong(KEY_KILOMETER_RATE_GROSZ, 45L))
+    val kilometerRateGroszFlow: StateFlow<Long> = _kilometerRateGrosz.asStateFlow()
+    private val _workingTimeNormOverrides = MutableStateFlow(readWorkingTimeNormOverrides())
+    val workingTimeNormOverridesFlow: StateFlow<Map<YearMonth, Int>> = _workingTimeNormOverrides.asStateFlow()
     private val _hiddenYearReview = MutableStateFlow(readHiddenYearReview())
     val hiddenYearReviewFlow: StateFlow<Int?> = _hiddenYearReview.asStateFlow()
     private val _driveLastBackupAt = MutableStateFlow(preferences.getLong("drive_last_backup_at", 0L))
@@ -100,9 +107,19 @@ class AppPreferences(context: Context) {
         }
     }
 
+    private val widgetPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+        when {
+            key == KEY_DISTANCE_ENABLED -> _distanceEnabled.value = shared.getBoolean(key, DEFAULT_DISTANCE_ENABLED)
+            key == KEY_KILOMETER_AMOUNTS_ENABLED -> _kilometerAmountsEnabled.value = shared.getBoolean(key, false)
+            key == KEY_KILOMETER_RATE_GROSZ -> _kilometerRateGrosz.value = shared.getLong(key, 45L)
+            key?.startsWith(KEY_CUSTOM_WORKING_NORM_PREFIX) == true -> _workingTimeNormOverrides.value = readWorkingTimeNormOverrides()
+        }
+    }
+
     init {
         preferences.registerOnSharedPreferenceChangeListener(driveLastBackupListener)
         preferences.registerOnSharedPreferenceChangeListener(planLinkListener)
+        preferences.registerOnSharedPreferenceChangeListener(widgetPreferencesListener)
     }
 
     var distanceEnabled: Boolean
@@ -137,6 +154,45 @@ class AppPreferences(context: Context) {
             preferences.edit().putLong(KEY_FIRST_LAUNCH_AT, it).commit()
         }
     }
+    var kilometerAmountsEnabled: Boolean
+        get() = preferences.getBoolean(KEY_KILOMETER_AMOUNTS_ENABLED, false)
+        set(value) { preferences.edit().putBoolean(KEY_KILOMETER_AMOUNTS_ENABLED, value).apply(); _kilometerAmountsEnabled.value = value }
+    var kilometerRateGrosz: Long
+        get() = preferences.getLong(KEY_KILOMETER_RATE_GROSZ, 45L)
+        set(value) { require(value > 0); preferences.edit().putLong(KEY_KILOMETER_RATE_GROSZ, value).apply(); _kilometerRateGrosz.value = value }
+
+    fun customWorkingTimeNormMinutes(month: YearMonth): Int? {
+        val value = preferences.getInt(workingTimeNormKey(month), NO_CUSTOM_WORKING_NORM)
+        return value.takeUnless { it == NO_CUSTOM_WORKING_NORM }
+    }
+
+    fun workingTimeNormMinutes(month: YearMonth): Int =
+        WorkingTimeNorm.resolveMinutes(month, customWorkingTimeNormMinutes(month))
+
+    fun setCustomWorkingTimeNormMinutes(month: YearMonth, minutes: Int) {
+        require(minutes in 0..(month.lengthOfMonth() * 24 * 60))
+        synchronized(WORKING_NORM_LOCK) {
+            preferences.edit().putInt(workingTimeNormKey(month), minutes).apply()
+            _workingTimeNormOverrides.value = _workingTimeNormOverrides.value + (month to minutes)
+        }
+    }
+
+    fun restoreDefaultWorkingTimeNorm(month: YearMonth) {
+        synchronized(WORKING_NORM_LOCK) {
+            preferences.edit().remove(workingTimeNormKey(month)).apply()
+            _workingTimeNormOverrides.value = _workingTimeNormOverrides.value - month
+        }
+    }
+
+    private fun readWorkingTimeNormOverrides(): Map<YearMonth, Int> =
+        preferences.all.entries.mapNotNull { (key, value) ->
+            if (!key.startsWith(KEY_CUSTOM_WORKING_NORM_PREFIX)) return@mapNotNull null
+            val month = runCatching { YearMonth.parse(key.removePrefix(KEY_CUSTOM_WORKING_NORM_PREFIX)) }.getOrNull() ?: return@mapNotNull null
+            val minutes = value as? Int ?: return@mapNotNull null
+            minutes.takeIf { it in 0..(month.lengthOfMonth() * 24 * 60) }?.let { month to it }
+        }.toMap()
+
+    private fun workingTimeNormKey(month: YearMonth) = KEY_CUSTOM_WORKING_NORM_PREFIX + month
 
     var reviewLastAskedAt: Long
         get() = preferences.getLong(KEY_REVIEW_LAST_ASKED_AT, 0L)
@@ -240,6 +296,11 @@ class AppPreferences(context: Context) {
         private const val KEY_MONTHLY_REPORT_PERSON_NAME = "monthly_report_person_name"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_DISTANCE_ENABLED = "distance_enabled"
+        private const val KEY_KILOMETER_AMOUNTS_ENABLED = "kilometer_amounts_enabled"
+        private const val KEY_KILOMETER_RATE_GROSZ = "kilometer_rate_grosz"
+        private const val KEY_CUSTOM_WORKING_NORM_PREFIX = "custom_working_norm_"
+        private const val NO_CUSTOM_WORKING_NORM = Int.MIN_VALUE
+        private val WORKING_NORM_LOCK = Any()
         private const val DEFAULT_DISTANCE_ENABLED = true
         private const val KEY_HIDDEN_YEAR_REVIEW = "hidden_year_review"
         private const val NO_HIDDEN_YEAR_REVIEW = Int.MIN_VALUE

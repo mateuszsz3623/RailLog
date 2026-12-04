@@ -71,6 +71,7 @@ import android.content.Intent
 import pl.raillog.app.domain.model.DutyLeg
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -84,7 +85,9 @@ fun DutyDetailScreen(
     onDutyDeleted: (Duty) -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
-    distanceEnabled: Boolean = false
+    distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45
 ) {
     val detailState by viewModel.detailState.collectAsState()
     val duty = detailState.duty
@@ -330,6 +333,10 @@ fun DutyDetailScreen(
                                     if (distanceEnabled && detailState.distance.kilometers > 0) {
                                         Text("Razem: ${KmFormat.format(detailState.distance.kilometers)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
+                                    if (distanceEnabled && amountsEnabled) {
+                                        val fare = KilometerAmounts.forDuty(d, rateGrosz)
+                                        if (fare.countedLegs > 0) Text("Kwota: ${KilometerAmounts.format(fare.grosze)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(14.dp))
@@ -350,7 +357,8 @@ fun DutyDetailScreen(
                                             isLast = index == d.legs.size - 1,
                                             distanceText = if (distanceEnabled && !d.legs[index].isPassenger) {
                                                 d.legs[index].distanceKm?.let(KmFormat::format)
-                                            } else null
+                                            } else null,
+                                            amountText = if (distanceEnabled && amountsEnabled) KilometerAmounts.forLeg(leg, rateGrosz).takeIf { it.countedLegs > 0 }?.let { KilometerAmounts.format(it.grosze) } else null
                                         )
                                     }
                                 }
@@ -480,7 +488,8 @@ private fun LegTimelineItem(
     leg: DutyLeg,
     fallbackVehicle: String,
     isLast: Boolean,
-    distanceText: String? = null
+    distanceText: String? = null,
+    amountText: String? = null
 ) {
     Row(
         modifier = Modifier
@@ -548,6 +557,7 @@ private fun LegTimelineItem(
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(distanceText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
+            if (amountText != null) Text(amountText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 
             // Locomotive assigned to this specific leg
             val legVehicle = if (leg.isPassenger) "—"

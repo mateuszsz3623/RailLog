@@ -7,6 +7,16 @@ import java.time.YearMonth
 /** Wymiar czasu pracy wg Kodeksu pracy: 8 h × dni pon–pt, minus 8 h za każde święto wypadające poza niedzielą. */
 object WorkingTimeNorm {
 
+    fun minutesFromFields(month: YearMonth, hours: Int?, minutes: Int?): Int? {
+        if (hours == null || hours < 0 || minutes == null || minutes !in 0..59) return null
+        val total = hours.toLong() * 60L + minutes
+        val monthLimit = month.lengthOfMonth().toLong() * 24L * 60L
+        return total.takeIf { it <= monthLimit }?.toInt()
+    }
+
+    fun resolveMinutes(month: YearMonth, customMinutes: Int?): Int =
+        customMinutes ?: normHours(month) * 60
+
     fun easterSunday(year: Int): LocalDate {
         // Algorytm Meeusa/Jonesa/Butchera
         val a = year % 19

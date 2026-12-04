@@ -40,6 +40,8 @@ fun MonthlyReportExportButton(
     preferences: AppPreferences,
     month: YearMonth,
     distanceEnabled: Boolean,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45L,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -79,7 +81,10 @@ fun MonthlyReportExportButton(
             try {
                 val file = withContext(Dispatchers.IO) {
                     val duties = repository.getAllDuties().first()
-                    val report = MonthlyReportBuilder.build(month, duties, distanceEnabled)
+                    val report = MonthlyReportBuilder.build(
+                        month, duties, distanceEnabled, amountsEnabled, rateGrosz,
+                        normMinutes = preferences.workingTimeNormMinutes(month)
+                    )
                     val bytes = MonthlyReportPdf.create(context, report, reportName.ifEmpty { null })
                     val directory = File(context.cacheDir, "monthly-reports").apply { mkdirs() }
                     File.createTempFile("RailLog_Raport_${month.format(DateTimeFormatter.ofPattern("yyyy_MM"))}_", ".pdf", directory)

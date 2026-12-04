@@ -93,6 +93,7 @@ import pl.raillog.app.core.designsystem.component.SkeletonCard
 import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.StationKnowledge
 import pl.raillog.app.domain.model.VehicleKnowledge
@@ -115,7 +116,9 @@ fun HistoryScreen(
     onNavigateToNewDuty: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
-    distanceEnabled: Boolean = false
+    distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45
 ) {
     val currentTab by viewModel.currentTab.collectAsState()
     val filter by viewModel.filterState.collectAsState()
@@ -332,6 +335,8 @@ fun HistoryScreen(
                                     HistoryDutyItem(
                                         duty = duty,
                                         kilometers = dutiesState.dutyKilometers[duty.id] ?: 0.0,
+                                        amountGrosze = if (distanceEnabled && amountsEnabled) KilometerAmounts.forDuty(duty, rateGrosz).takeIf { it.countedLegs > 0 }?.grosze else null,
+                                        amountsEnabled = amountsEnabled,
                                         distanceEnabled = distanceEnabled,
                                         onClick = { onNavigateToDutyDetail(duty.id) },
                                         onDelete = { viewModel.deleteDuty(duty) },
@@ -986,6 +991,8 @@ private fun MonthHeader(group: MonthGroup) {
 private fun HistoryDutyItem(
     duty: Duty,
     kilometers: Double,
+    amountGrosze: java.math.BigInteger?,
+    amountsEnabled: Boolean,
     distanceEnabled: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
@@ -1098,7 +1105,7 @@ private fun HistoryDutyItem(
                 if (duty.displayDuration != null) {
                     metaItems.add("Czas: ${duty.displayDuration}")
                 }
-                if (metaItems.isNotEmpty() || distanceEnabled && kilometers > 0) {
+                if (metaItems.isNotEmpty() || distanceEnabled && kilometers > 0 || distanceEnabled && amountsEnabled && amountGrosze != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (metaItems.isNotEmpty()) Text(
                             text = metaItems.joinToString(" • "),
@@ -1107,6 +1114,7 @@ private fun HistoryDutyItem(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         if (distanceEnabled && kilometers > 0) StatusBadge(text = KmFormat.format(kilometers), color = MaterialTheme.colorScheme.primary)
+                        if (distanceEnabled && amountsEnabled && amountGrosze != null) StatusBadge(text = KilometerAmounts.format(amountGrosze), color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 val timeRange = if (!duty.startTime.isNullOrBlank() && !duty.endTime.isNullOrBlank()) {

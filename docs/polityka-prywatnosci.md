@@ -12,9 +12,9 @@ RailLog służy do prowadzenia dziennika służb maszynisty. Nie wymaga konta Ra
 
 ## Dane lokalne i kopie urządzenia
 
-Wpisy mogą zawierać daty, godziny, trasę, numery pociągów i pojazdów, kilometry, nadgodziny oraz notatki. Ustawienia mogą obejmować m.in. motyw, przypomnienia, dane planu i konfigurację integracji. Dane pozostają na urządzeniu, dopóki użytkownik ich nie usunie, nie odinstaluje aplikacji lub nie użyje funkcji systemowej.
+Wpisy mogą zawierać daty, godziny, trasę, numery pociągów i pojazdów, kilometry, nadgodziny oraz notatki. Ustawienia mogą obejmować m.in. motyw, przypomnienia, dane planu i konfigurację integracji. Aplikacja zapisuje też w preferencjach opcjonalną stawkę za kilometr, wybór wyświetlania szacowanych kwot oraz własne normy czasu pracy dla wybranych miesięcy. Dane pozostają na urządzeniu, dopóki użytkownik ich nie usunie, nie odinstaluje aplikacji lub nie użyje funkcji systemowej.
 
-Android Auto Backup jest włączony. Reguły aplikacji obejmują bazę `raillog.db` wraz z plikami WAL/SHM oraz wszystkie preferencje aplikacji. Dotyczy to kopii w chmurze Androida i przenoszenia danych na urządzenie. Dostępność, przechowywanie i usuwanie kopii zależą od ustawień oraz zasad usługi Google lub producenta urządzenia. Usunięcie wpisu z aplikacji nie gwarantuje natychmiastowego usunięcia istniejącej kopii systemowej.
+Android Auto Backup jest włączony. Reguły aplikacji obejmują bazę `raillog.db` wraz z plikami WAL/SHM oraz wszystkie preferencje aplikacji, w tym ustawienia stawki kilometrowej i własne normy czasu pracy. Dotyczy to kopii w chmurze Androida i przenoszenia danych na urządzenie. Dostępność, przechowywanie i usuwanie kopii zależą od ustawień oraz zasad usługi Google lub producenta urządzenia. Usunięcie wpisu z aplikacji nie gwarantuje natychmiastowego usunięcia istniejącej kopii systemowej.
 
 ## Funkcje, które mogą przekazywać dane poza urządzenie
 

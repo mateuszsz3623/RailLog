@@ -72,4 +72,40 @@ class AppPreferencesDriveFlowTest {
         assertEquals(true, restoredTrue.distanceEnabled)
         assertEquals(true, restoredTrue.distanceEnabledFlow.value)
     }
+
+    @Test
+    fun widgetPreferenceFlowsObserveChangesFromAnotherInstance() {
+        val widgetPreferences = AppPreferences(context)
+        val settingsPreferences = AppPreferences(context)
+
+        settingsPreferences.distanceEnabled = false
+        settingsPreferences.kilometerAmountsEnabled = true
+        settingsPreferences.kilometerRateGrosz = 90L
+        settingsPreferences.setCustomWorkingTimeNormMinutes(java.time.YearMonth.of(2026, 6), 9_150)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals(false, widgetPreferences.distanceEnabledFlow.value)
+        assertEquals(true, widgetPreferences.kilometerAmountsEnabledFlow.value)
+        assertEquals(90L, widgetPreferences.kilometerRateGroszFlow.value)
+        assertEquals(9_150, widgetPreferences.workingTimeNormOverridesFlow.value[java.time.YearMonth.of(2026, 6)])
+    }
+
+    @Test
+    fun customNormsPersistByMonthAndYearAndCanRestoreOneMonthIndependently() {
+        val firstMonth = java.time.YearMonth.of(2026, 6)
+        val nextYear = java.time.YearMonth.of(2027, 6)
+        val preferences = AppPreferences(context)
+        preferences.setCustomWorkingTimeNormMinutes(firstMonth, 9_150)
+        preferences.setCustomWorkingTimeNormMinutes(nextYear, 0)
+
+        val restored = AppPreferences(context)
+        assertEquals(9_150, restored.workingTimeNormMinutes(firstMonth))
+        assertEquals(0, restored.workingTimeNormMinutes(nextYear))
+        assertEquals(WorkingTimeNorm.normHours(firstMonth.plusMonths(1)) * 60, restored.workingTimeNormMinutes(firstMonth.plusMonths(1)))
+
+        restored.restoreDefaultWorkingTimeNorm(firstMonth)
+        val afterRestore = AppPreferences(context)
+        assertEquals(WorkingTimeNorm.normHours(firstMonth) * 60, afterRestore.workingTimeNormMinutes(firstMonth))
+        assertEquals(0, afterRestore.workingTimeNormMinutes(nextYear))
+    }
 }

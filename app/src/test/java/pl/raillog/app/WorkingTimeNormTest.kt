@@ -35,4 +35,15 @@ class WorkingTimeNormTest {
         assertTrue(LocalDate.of(2026, 5, 24) in holidays)
         assertTrue(LocalDate.of(2026, 6, 4) in holidays)
     }
+
+    @Test
+    fun customNormFieldsAcceptZeroAnd152HoursButRejectInvalidMinutesAndMonthOverflow() {
+        val month = YearMonth.of(2026, 12)
+        assertEquals(9_150, WorkingTimeNorm.minutesFromFields(month, 152, 30))
+        assertEquals(0, WorkingTimeNorm.minutesFromFields(month, 0, 0))
+        assertEquals(null, WorkingTimeNorm.minutesFromFields(month, 152, 60))
+        val february = YearMonth.of(2026, 2)
+        assertEquals(28 * 24 * 60, WorkingTimeNorm.minutesFromFields(february, 672, 0))
+        assertEquals(null, WorkingTimeNorm.minutesFromFields(february, 672, 1))
+    }
 }

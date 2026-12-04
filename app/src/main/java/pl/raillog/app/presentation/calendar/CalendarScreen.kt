@@ -58,6 +58,7 @@ import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -75,7 +76,9 @@ fun CalendarScreen(
     onNavigateToDutyDetail: (Long) -> Unit,
     onSaveFromPlan: (Long) -> Unit,
     onNavigateToNewDuty: (LocalDate) -> Unit = {},
-    distanceEnabled: Boolean = false
+    distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45
 ) {
     val allDuties by viewModel.duties.collectAsState()
     val planned by viewModel.planned.collectAsState()
@@ -153,6 +156,10 @@ fun CalendarScreen(
                 if (distanceEnabled) {
                     val km = viewModel.distanceForMonth(currentYearMonth).kilometers
                     if (km > 0) Text("${KmFormat.format(km)} w miesiącu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    if (amountsEnabled) {
+                        val fare = KilometerAmounts.forDuties(allDuties.filter { YearMonth.from(it.date) == currentYearMonth }, rateGrosz)
+                        if (fare.countedLegs > 0) Text("${KilometerAmounts.format(fare.grosze)} w miesiącu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 }
                 IconButton(onClick = {
@@ -204,6 +211,10 @@ fun CalendarScreen(
             if (distanceEnabled) {
                 val km = viewModel.distanceForDay(selectedDate).kilometers
                 if (km > 0) Text("Razem: ${KmFormat.format(km)}", modifier = Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (amountsEnabled) {
+                    val fare = KilometerAmounts.forDuties(dutiesOnSelectedDate, rateGrosz)
+                    if (fare.countedLegs > 0) Text("Kwota: ${KilometerAmounts.format(fare.grosze)}", modifier = Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
 
             if (plannedOnSelectedDate.isNotEmpty()) {

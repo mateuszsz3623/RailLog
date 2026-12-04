@@ -62,6 +62,7 @@ import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.R
 import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
 import pl.raillog.app.presentation.yearreview.yearReviewBannerYear
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -75,6 +76,9 @@ fun DashboardScreen(
     onSaveFromPlan: (Long) -> Unit,
     onNavigateToSettings: () -> Unit = {},
     distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45,
+    normMinutes: Int? = null,
     hiddenYearReview: Int? = null,
     onNavigateToYearReview: ((Int) -> Unit)? = null,
     onDismissYearReviewBanner: (Int) -> Unit = {},
@@ -107,7 +111,7 @@ fun DashboardScreen(
                 formattedToday = formattedToday,
                 hasDutyToday = duties.any { it.date == today },
                 workedMinutes = statistics.currentMonthWorkedMinutes,
-                normHours = viewModel.currentMonthNormHours,
+                normMinutes = normMinutes ?: viewModel.currentMonthNormHours * 60,
                 nextPlanned = nextPlanned,
                 onSaveFromPlan = { nextPlanned?.let { onSaveFromPlan(it.id) } }
             )
@@ -128,7 +132,8 @@ fun DashboardScreen(
         if (isLoading || duties.isNotEmpty()) item {
             if (isLoading) SkeletonCard(Modifier.fillMaxWidth(), lines = 3)
             else DashboardKpiRow(statistics.currentMonthDuties, statistics.currentMonthOvertimeMinutes,
-                viewModel.sixMonthWorkedMinutes(statistics), dashboardState.currentMonthKilometers, distanceEnabled)
+                viewModel.sixMonthWorkedMinutes(statistics), dashboardState.currentMonthKilometers, distanceEnabled,
+                amountsEnabled, rateGrosz, dashboardState.duties.filter { java.time.YearMonth.from(it.date) == java.time.YearMonth.now() })
         }
 
         // Primary Hero CTA
@@ -214,7 +219,7 @@ private fun TodayBentoCard(
     formattedToday: String,
     hasDutyToday: Boolean,
     workedMinutes: Int,
-    normHours: Int,
+    normMinutes: Int,
     nextPlanned: PlannedDuty?,
     onSaveFromPlan: () -> Unit
 ) {
@@ -270,10 +275,10 @@ private fun TodayBentoCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AnimatedCounter(value = workedMinutes / 60, suffix = " h ${workedMinutes % 60} min", textStyle = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.width(10.dp))
-                    RingGauge(if (normHours > 0) workedMinutes / 60f / normHours else 0f,
-                        "${if (normHours > 0) (workedMinutes / 60f / normHours * 100).toInt().coerceAtMost(999) else 0}%", "norma", Modifier.size(72.dp))
+                    if (normMinutes > 0) RingGauge(workedMinutes / normMinutes.toFloat(),
+                        "${(workedMinutes / normMinutes.toFloat() * 100).toInt().coerceAtMost(999)}%", "norma", Modifier.size(72.dp))
                 }
-                Text("${workedMinutes / 60} h / norma $normHours h", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${formatWorkMinutes(workedMinutes)} / norma ${formatWorkMinutes(normMinutes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (nextPlanned != null) {
                     Spacer(Modifier.height(8.dp))
                     Text("NAJBLIŻSZA SŁUŻBA: ${nextPlanned.displayName} · ${nextPlanned.timeRange()}",
@@ -285,13 +290,22 @@ private fun TodayBentoCard(
     }
 }
 
+private fun formatWorkMinutes(minutes: Int): String {
+    val hours = minutes / 60
+    val remainder = minutes % 60
+    return if (remainder == 0) "$hours h" else "$hours h ${remainder.toString().padStart(2, '0')} min"
+}
+
 @Composable
 private fun DashboardKpiRow(
     currentMonthDuties: Int,
     currentMonthOvertimeMinutes: Int,
     monthlyMinutes: List<Float>,
     currentMonthKilometers: Double,
-    distanceEnabled: Boolean
+    distanceEnabled: Boolean,
+    amountsEnabled: Boolean,
+    rateGrosz: Long,
+    currentMonthDutiesList: List<pl.raillog.app.domain.model.Duty>
 ) {
     val amberAccent = RailLogTheme.extendedColors.chartOvertime
     val (overtimeValue, overtimeUnit) = cockpitHoursMinutes(currentMonthOvertimeMinutes)
@@ -311,6 +325,8 @@ private fun DashboardKpiRow(
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 AnimatedCounter(value = KmFormat.format(currentMonthKilometers), textStyle = MaterialTheme.typography.titleLarge)
                 Text("KILOMETRY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val fare = KilometerAmounts.forDuties(currentMonthDutiesList, rateGrosz)
+                if (amountsEnabled && fare.countedLegs > 0) Text(KilometerAmounts.format(fare.grosze), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
 

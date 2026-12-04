@@ -91,6 +91,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -180,6 +182,10 @@ fun SettingsScreen(
     val planLinkState by viewModel.planLinkState.collectAsState()
     val planLinkLoading by viewModel.planLinkLoading.collectAsState()
     val distanceEnabled by viewModel.distanceEnabled.collectAsState()
+    val amountsEnabled by viewModel.kilometerAmountsEnabled.collectAsState()
+    val rateGrosz by viewModel.kilometerRateGrosz.collectAsState()
+    var rateText by remember { mutableStateOf("${rateGrosz / 100},${(rateGrosz % 100).toString().padStart(2, '0')}") }
+    var rateError by remember { mutableStateOf(false) }
     val afterDutyReminder by viewModel.afterDutyReminder.collectAsState()
     val dailyReminder by viewModel.dailyReminder.collectAsState()
     val dailyTime by viewModel.dailyTime.collectAsState()
@@ -448,6 +454,34 @@ fun SettingsScreen(
                             Switch(checked = distanceEnabled, onCheckedChange = null)
                         }
                         if (distanceEnabled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().toggleable(value = amountsEnabled, role = Role.Switch, onValueChange = viewModel::setKilometerAmountsEnabled),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Pokazuj kwoty za kilometry", style = MaterialTheme.typography.titleSmall)
+                                    Text("Kwoty będą widoczne na ekranach służb, kalendarza i statystyk.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = amountsEnabled, onCheckedChange = null)
+                            }
+                            if (amountsEnabled) {
+                                OutlinedTextField(
+                                    value = rateText,
+                                    onValueChange = { value -> rateText = value; rateError = value.isNotBlank() && parseKilometerRateGrosz(value) == null },
+                                    label = { Text("Stawka za 1 km") },
+                                    suffix = { Text("zł/km") },
+                                    supportingText = { Text(if (rateError) "Wpisz dodatnią kwotę z maksymalnie 2 miejscami po przecinku." else "Podpowiedź: 0,45 zł/km. Aktualna stawka przelicza także historię.") },
+                                    isError = rateError,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(onClick = {
+                                    val parsed = parseKilometerRateGrosz(rateText)
+                                    rateError = parsed == null
+                                    if (parsed != null) { viewModel.setKilometerRateGrosz(parsed); rateText = "${parsed / 100},${(parsed % 100).toString().padStart(2, '0')}" }
+                                }, enabled = parseKilometerRateGrosz(rateText) != null, modifier = Modifier.fillMaxWidth()) { Text("Zapisz stawkę") }
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(onClick = viewModel::previewDistanceBackfill, enabled = !isProcessing, modifier = Modifier.fillMaxWidth()) {
                                 Text("Uzupełnij km w starych służbach")
@@ -776,6 +810,8 @@ fun SettingsScreen(
                                 preferences = reportPreferences,
                                 month = java.time.YearMonth.now(),
                                 distanceEnabled = distanceEnabled,
+                                amountsEnabled = amountsEnabled,
+                                rateGrosz = rateGrosz,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -1159,6 +1195,14 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+internal fun parseKilometerRateGrosz(value: String): Long? {
+    val normalized = value.trim().replace(',', '.')
+    if (!normalized.matches(Regex("\\d+(?:\\.\\d{1,2})?"))) return null
+    val amount = normalized.toBigDecimalOrNull() ?: return null
+    val grosze = try { amount.movePointRight(2).longValueExact() } catch (_: ArithmeticException) { return null }
+    return grosze.takeIf { it > 0 }
 }
 
 private const val MAX_PLAN_BYTES = 2 * 1024 * 1024

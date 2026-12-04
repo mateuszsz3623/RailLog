@@ -252,6 +252,8 @@ class SettingsViewModel(
     }
 
     val distanceEnabled = appPreferences.distanceEnabledFlow
+    val kilometerAmountsEnabled = appPreferences.kilometerAmountsEnabledFlow
+    val kilometerRateGrosz = appPreferences.kilometerRateGroszFlow
     private val _afterDutyReminder = MutableStateFlow(appPreferences.afterDutyReminderEnabled)
     val afterDutyReminder: StateFlow<Boolean> = _afterDutyReminder.asStateFlow()
     private val _dailyReminder = MutableStateFlow(appPreferences.dailyReminderEnabled)
@@ -370,7 +372,9 @@ class SettingsViewModel(
     private val _backfillPreview = MutableStateFlow<BackfillResult?>(null)
     val backfillPreview: StateFlow<BackfillResult?> = _backfillPreview.asStateFlow()
 
-    fun setDistanceEnabled(enabled: Boolean) { appPreferences.distanceEnabled = enabled }
+    fun setDistanceEnabled(enabled: Boolean) { appPreferences.distanceEnabled = enabled; requestWidgetRefresh() }
+    fun setKilometerAmountsEnabled(enabled: Boolean) { appPreferences.kilometerAmountsEnabled = enabled; requestWidgetRefresh() }
+    fun setKilometerRateGrosz(value: Long) { appPreferences.kilometerRateGrosz = value; requestWidgetRefresh() }
 
     fun previewDistanceBackfill() {
         viewModelScope.launch {
@@ -494,6 +498,7 @@ class SettingsViewModel(
             try {
                 val result = repository.restoreLatestAutoBackup()
                 if (result.isSuccess) {
+                    requestWidgetRefresh()
                     val count = result.getOrNull()?.count ?: 0
                     _events.emit(SettingsEvent.ShowMessage("Przywrócono dane sprzed ostatniej zmiany – $count służb ✓"))
                 } else {
@@ -595,6 +600,7 @@ class SettingsViewModel(
             try {
                 val result = repository.restoreBackupJson(jsonContent, overwrite)
                 if (result.isSuccess) {
+                    requestWidgetRefresh()
                     val outcome = result.getOrNull()
                     val count = outcome?.count ?: 0
                     val message = if (!overwrite) {

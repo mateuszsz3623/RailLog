@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import pl.raillog.app.core.util.WorkingTimeNorm
 import pl.raillog.app.domain.model.StatisticsData
+import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.repository.PlanRepository
@@ -28,7 +29,8 @@ data class PlanStats(
 data class StatisticsUiState(
     val statistics: StatisticsData = StatisticsData(),
     val period: SelectedPeriod? = null,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val duties: List<Duty> = emptyList()
 )
 
 sealed class SelectedPeriod {
@@ -70,7 +72,12 @@ class StatisticsViewModel(
                     allTimeKilometers = DistanceTotals.total(duties).kilometers
                 ),
                 period = period,
-                isLoading = false
+                isLoading = false,
+                duties = duties.filter { duty -> when (period) {
+                    is SelectedPeriod.Month -> YearMonth.from(duty.date) == period.yearMonth
+                    is SelectedPeriod.Year -> duty.date.year == period.year
+                    is SelectedPeriod.AllTime -> true
+                } }
             )
         }
 

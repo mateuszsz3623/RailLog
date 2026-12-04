@@ -36,8 +36,9 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
@@ -63,6 +64,7 @@ import pl.raillog.app.core.designsystem.AppThemeMode
 import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.core.util.WorkingTimeNorm
 import pl.raillog.app.domain.distance.DistanceTotals
 import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.data.repository.DutyRepositoryImpl
@@ -71,6 +73,7 @@ import pl.raillog.app.domain.model.toDomain
 import pl.raillog.app.domain.model.toEntity
 import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.domain.model.DutyLeg
+import pl.raillog.app.domain.distance.KilometerAmounts
 import pl.raillog.app.domain.insights.YearInReviewCalculator
 import pl.raillog.app.presentation.yearreview.YearReviewContent
 import pl.raillog.app.presentation.yearreview.YearReviewUiState
@@ -155,6 +158,7 @@ class ScreensScreenshotTest {
         val owner = composeRule.activity
         appPreferences = pl.raillog.app.core.util.AppPreferences(owner).also {
             it.distanceEnabled = false
+            it.kilometerAmountsEnabled = false
             it.hiddenYearReview = yearReviewBannerYear(LocalDate.now())
         }
         dashboardViewModel = ViewModelProvider(owner, DashboardViewModel.Factory(dutyRepository, planRepository))
@@ -203,6 +207,8 @@ class ScreensScreenshotTest {
                             onSaveFromPlan = {},
                             onNavigateToSettings = {},
                             distanceEnabled = capture.distanceEnabled,
+                            amountsEnabled = capture.amountsEnabled,
+                            rateGrosz = capture.rateGrosz,
                             hiddenYearReview = hiddenYearReview,
                             onNavigateToYearReview = if (capture.showYearReviewBanner) {
                                 { year -> openedReviewYear = year }
@@ -216,20 +222,30 @@ class ScreensScreenshotTest {
                             viewModel = historyViewModel,
                             onNavigateToDutyDetail = { navigatedDutyId = it },
                             onNavigateToCalendar = {},
-                            distanceEnabled = capture.distanceEnabled
+                            distanceEnabled = capture.distanceEnabled,
+                            amountsEnabled = capture.amountsEnabled,
+                            rateGrosz = capture.rateGrosz
                         )
                         ScreenshotScreen.DETAIL -> DutyDetailScreen(
                             viewModel = detailViewModel,
                             onNavigateBack = {},
                             onNavigateToEdit = {},
-                            distanceEnabled = capture.distanceEnabled
+                            distanceEnabled = capture.distanceEnabled,
+                            amountsEnabled = capture.amountsEnabled,
+                            rateGrosz = capture.rateGrosz
                         )
                         ScreenshotScreen.FORM -> DutyFormScreen(
                             viewModel = formViewModel,
                             onNavigateBack = {},
                             onSaveSuccess = {}
                         )
-                        ScreenshotScreen.STATISTICS -> StatisticsScreen(viewModel = statisticsViewModel, distanceEnabled = capture.distanceEnabled)
+                        ScreenshotScreen.STATISTICS -> StatisticsScreen(
+                            viewModel = statisticsViewModel,
+                            distanceEnabled = capture.distanceEnabled,
+                            amountsEnabled = capture.amountsEnabled,
+                            rateGrosz = capture.rateGrosz,
+                            reportPreferences = appPreferences
+                        )
                         ScreenshotScreen.YEAR_REVIEW -> key(
                             capture.reviewPage,
                             capture.distanceEnabled,
@@ -248,7 +264,9 @@ class ScreensScreenshotTest {
                             onNavigateBack = {},
                             onNavigateToDutyDetail = {},
                             onSaveFromPlan = {},
-                            distanceEnabled = capture.distanceEnabled
+                            distanceEnabled = capture.distanceEnabled,
+                            amountsEnabled = capture.amountsEnabled,
+                            rateGrosz = capture.rateGrosz
                         )
                         ScreenshotScreen.SETTINGS -> SettingsScreen(
                             viewModel = settingsViewModel,
@@ -293,6 +311,107 @@ class ScreensScreenshotTest {
                     composeRule.onRoot().captureRoboImage(absolutePath)
                 }
             }
+        }
+    }
+
+    @Test
+    fun recordsKilometerAmountVariantsAcrossRequestedScreens() {
+        composeRule.runOnUiThread {
+            appPreferences.distanceEnabled = true
+            appPreferences.kilometerAmountsEnabled = true
+            appPreferences.kilometerRateGrosz = 45L
+        }
+        for (screen in listOf(ScreenshotScreen.START, ScreenshotScreen.HISTORY, ScreenshotScreen.DETAIL, ScreenshotScreen.STATISTICS, ScreenshotScreen.CALENDAR, ScreenshotScreen.SETTINGS)) {
+            composeRule.runOnUiThread { request = CaptureRequest(screen, dark = false, distanceEnabled = true, amountsEnabled = true) }
+            composeRule.waitForIdle()
+            if (screen == ScreenshotScreen.SETTINGS) {
+                composeRule.onNodeWithText("Stawka za 1 km").performScrollTo().assertIsDisplayed()
+            } else {
+                composeRule.waitUntil(10_000) {
+                    composeRule.onAllNodesWithText("zł", substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+            screenshotFile(screen, dark = false, variant = "amounts").apply {
+                parentFile?.mkdirs()
+                composeRule.onRoot().captureRoboImage(absolutePath)
+            }
+        }
+        composeRule.runOnUiThread {
+            appPreferences.kilometerAmountsEnabled = false
+            appPreferences.distanceEnabled = false
+        }
+    }
+
+    @Test
+    fun emptyMonthReflectsSavedNormAndHidesEditorForYearPeriod() {
+        val editedMonth = YearMonth.of(2040, 5)
+        val otherMonth = YearMonth.of(2041, 5)
+        appPreferences.restoreDefaultWorkingTimeNorm(editedMonth)
+        appPreferences.restoreDefaultWorkingTimeNorm(otherMonth)
+        composeRule.runOnUiThread {
+            statisticsViewModel.selectMonth(editedMonth)
+            request = CaptureRequest(ScreenshotScreen.STATISTICS, dark = false)
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Brak danych w tym okresie").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("edit-working-norm").assertIsDisplayed()
+        composeRule.runOnUiThread {
+            appPreferences.setCustomWorkingTimeNormMinutes(editedMonth, 9_150)
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("152 h 30 min", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(9_150, appPreferences.workingTimeNormMinutes(editedMonth))
+        assertEquals(WorkingTimeNorm.normHours(otherMonth) * 60, appPreferences.workingTimeNormMinutes(otherMonth))
+        composeRule.onNodeWithText("Źródło: Własna").assertIsDisplayed()
+        screenshotFile(ScreenshotScreen.STATISTICS, dark = false, variant = "norm_custom").apply {
+            parentFile?.mkdirs()
+            composeRule.onRoot().captureRoboImage(absolutePath)
+        }
+
+        composeRule.runOnUiThread { appPreferences.restoreDefaultWorkingTimeNorm(editedMonth) }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Źródło: Automatyczna").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.runOnUiThread { statisticsViewModel.selectCurrentYear() }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("Edytuj normę").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun detailRecalculatesAtChangedRateAndHidesFareWhenDistanceIsDisabled() {
+        composeRule.runOnUiThread {
+            appPreferences.distanceEnabled = true
+            appPreferences.kilometerAmountsEnabled = true
+            appPreferences.kilometerRateGrosz = 45L
+            request = CaptureRequest(ScreenshotScreen.DETAIL, dark = false, distanceEnabled = true, amountsEnabled = true, rateGrosz = 45L)
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(latestDutyRoute, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val duty = runBlocking { database.dutyDao().getAllDutiesSnapshot().last().toDomain() }
+        repeat(4) {
+            composeRule.onRoot().performTouchInput { swipeUp() }
+            composeRule.waitForIdle()
+        }
+        val at45 = "Kwota: ${KilometerAmounts.format(KilometerAmounts.forDuty(duty, 45L).grosze)}"
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(at45).fetchSemanticsNodes().isNotEmpty() }
+
+        composeRule.runOnUiThread {
+            appPreferences.kilometerRateGrosz = 90L
+            request = request.copy(rateGrosz = 90L)
+        }
+        val at90 = "Kwota: ${KilometerAmounts.format(KilometerAmounts.forDuty(duty, 90L).grosze)}"
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText(at90).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(composeRule.onAllNodesWithText(at45).fetchSemanticsNodes().isEmpty())
+
+        composeRule.runOnUiThread { request = request.copy(distanceEnabled = false) }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("Kwota:", substring = true).fetchSemanticsNodes().isEmpty())
+        composeRule.runOnUiThread {
+            appPreferences.kilometerAmountsEnabled = false
+            appPreferences.distanceEnabled = false
         }
     }
 
@@ -1289,6 +1408,8 @@ class ScreensScreenshotTest {
         val navHost: Boolean = false,
         val fontScale: Float? = null,
         val distanceEnabled: Boolean = false,
+        val amountsEnabled: Boolean = false,
+        val rateGrosz: Long = 45L,
         val deepLinkIntent: Intent? = null,
         val reviewPage: Int = 0,
         val today: LocalDate = LocalDate.of(2025, 3, 1),

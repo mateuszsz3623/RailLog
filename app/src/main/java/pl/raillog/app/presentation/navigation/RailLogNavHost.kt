@@ -137,6 +137,13 @@ fun RailLogNavHost(
     }
     val preferences = appPreferences ?: remember(context) { AppPreferences(context) }
     val distanceEnabled by preferences.distanceEnabledFlow.collectAsState()
+    val amountsEnabled by preferences.kilometerAmountsEnabledFlow.collectAsState()
+    val rateGrosz by preferences.kilometerRateGroszFlow.collectAsState()
+    val normOverrides by preferences.workingTimeNormOverridesFlow.collectAsState()
+    val currentMonthNorm = java.time.YearMonth.now()
+    val currentMonthNormMinutes = pl.raillog.app.core.util.WorkingTimeNorm.resolveMinutes(
+        currentMonthNorm, normOverrides[currentMonthNorm]
+    )
     var onboardingVisible by remember { mutableStateOf<Boolean?>(null) }
     var pendingDestination by remember { mutableStateOf<String?>(null) }
     var focusPlanInSettings by remember { mutableStateOf(false) }
@@ -323,6 +330,9 @@ fun RailLogNavHost(
                 DashboardScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    amountsEnabled = amountsEnabled,
+                    rateGrosz = rateGrosz,
+                    normMinutes = currentMonthNormMinutes,
                     onNavigateToNewDuty = { prefilledVehicle ->
                         val route = if (prefilledVehicle != null) {
                             val encoded = URLEncoder.encode(prefilledVehicle, StandardCharsets.UTF_8.toString())
@@ -354,6 +364,8 @@ fun RailLogNavHost(
                 HistoryScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    amountsEnabled = amountsEnabled,
+                    rateGrosz = rateGrosz,
                     onNavigateToDutyDetail = { dutyId ->
                         navController.navigate(Screen.DutyDetail.createRoute(dutyId))
                     },
@@ -375,8 +387,11 @@ fun RailLogNavHost(
                 StatisticsScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    amountsEnabled = amountsEnabled,
+                    rateGrosz = rateGrosz,
                     reportRepository = repository,
                     reportPreferences = preferences,
+                    onWorkingNormChanged = requestWidgetRefresh,
                     onNavigateToYearReview = {
                         navController.navigate(Screen.YearReview.createRoute())
                     }
@@ -433,6 +448,8 @@ fun RailLogNavHost(
                 CalendarScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    amountsEnabled = amountsEnabled,
+                    rateGrosz = rateGrosz,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToDutyDetail = { dutyId ->
                         navController.navigate(Screen.DutyDetail.createRoute(dutyId))
@@ -529,6 +546,8 @@ fun RailLogNavHost(
                 DutyDetailScreen(
                     viewModel = vm,
                     distanceEnabled = distanceEnabled,
+                    amountsEnabled = amountsEnabled,
+                    rateGrosz = rateGrosz,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToEdit = { id ->
                         navController.navigate("duty_form?dutyId=$id&prefilledVehicle=")

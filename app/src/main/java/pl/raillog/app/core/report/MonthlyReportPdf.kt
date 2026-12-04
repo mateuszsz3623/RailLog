@@ -10,6 +10,8 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.res.ResourcesCompat
 import pl.raillog.app.R
+import pl.raillog.app.domain.distance.KilometerAmounts
+import java.math.BigInteger
 import java.io.ByteArrayOutputStream
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -73,7 +75,7 @@ object MonthlyReportPdf {
         val bold = Typeface.create(regular, Typeface.BOLD)
         val mono = runCatching { ResourcesCompat.getFont(context, R.font.jetbrains_mono_variable) }
             .getOrNull()?.let { Typeface.create(it, Typeface.NORMAL) } ?: Typeface.create("monospace", Typeface.NORMAL)
-        val columns = columns(report.includesKilometers)
+        val columns = columns(report.includesKilometers, report.includesAmounts)
         val preparedRows = report.rows.map { row ->
             val cells = columns.map { column ->
                 wrap(row.value(column.key), column.width - 10f, 8.2f, typeface(column.key, regular, mono))
@@ -81,7 +83,7 @@ object MonthlyReportPdf {
             val lineCount = cells.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
             PdfRow(row, cells, maxOf(29f, lineCount * 10.2f + 12f))
         }
-        return PageLayout(regular, bold, mono, columns, paginate(preparedRows))
+        return PageLayout(regular, bold, mono, columns, paginate(preparedRows, report, regular))
     }
 
     private fun drawPage(
@@ -144,7 +146,7 @@ object MonthlyReportPdf {
     private data class Column(val key: String, val label: String, val width: Float, var x: Float = 0f)
     private data class PdfRow(val row: MonthlyReportRow, val cells: List<List<String>>, val height: Float)
 
-    private fun paginate(rows: List<PdfRow>): List<List<PdfRow>> {
+    private fun paginate(rows: List<PdfRow>, report: MonthlyReport, regular: Typeface): List<List<PdfRow>> {
         if (rows.isEmpty()) return listOf(emptyList())
         val pages = mutableListOf<MutableList<PdfRow>>()
         var pageIndex = 0
@@ -152,7 +154,7 @@ object MonthlyReportPdf {
         var current = mutableListOf<PdfRow>()
         rows.forEach { row ->
             val top = if (pageIndex == 0) 126f + TABLE_HEADER_HEIGHT else 68f + TABLE_HEADER_HEIGHT
-            val maxHeight = PAGE_HEIGHT - 50f - 101f - 17f - top
+            val maxHeight = PAGE_HEIGHT - 50f - summaryHeight(report, regular) - 17f - top
             if (current.isNotEmpty() && used + row.height > maxHeight) {
                 pages += current
                 current = mutableListOf()
@@ -167,18 +169,27 @@ object MonthlyReportPdf {
     }
 
     private fun typeface(key: String, regular: Typeface, mono: Typeface): Typeface =
-        if (key in setOf("work", "overtime", "km")) mono else regular
+        if (key in setOf("work", "overtime", "km", "fare")) mono else regular
 
-    private fun columns(withKilometers: Boolean): List<Column> {
-        val widthsAndLabels = if (withKilometers) listOf(
-            "date" to ("Data" to 48f), "number" to ("Nr" to 50f), "times" to ("Od-do" to 58f),
-            "work" to ("Czas" to 46f), "overtime" to ("Nadg." to 48f), "route" to ("Trasa" to 145f),
-            "trains" to ("Pociągi" to 90f), "km" to ("km" to 50f)
-        ) else listOf(
-            "date" to ("Data" to 48f), "number" to ("Nr" to 50f), "times" to ("Od-do" to 58f),
-            "work" to ("Czas" to 46f), "overtime" to ("Nadg." to 48f), "route" to ("Trasa" to 165f),
-            "trains" to ("Pociągi" to 120f)
-        )
+    private fun columns(withKilometers: Boolean, withAmounts: Boolean): List<Column> {
+        val widthsAndLabels = when {
+            withAmounts -> listOf(
+                "date" to ("Data" to 42f), "number" to ("Nr" to 32f), "times" to ("Od-do" to 58f),
+                "work" to ("Czas" to 39f), "overtime" to ("Nadg." to 40f), "series" to ("Seria" to 58f),
+                "route" to ("Trasa" to 106f), "trains" to ("Pociągi" to 56f), "km" to ("km" to 42f),
+                "fare" to ("Kwota" to 58f)
+            )
+            withKilometers -> listOf(
+                "date" to ("Data" to 48f), "number" to ("Nr" to 50f), "times" to ("Od-do" to 58f),
+                "work" to ("Czas" to 42f), "overtime" to ("Nadg." to 45f), "series" to ("Seria" to 65f),
+                "route" to ("Trasa" to 128f), "trains" to ("Pociągi" to 62f), "km" to ("km" to 37f)
+            )
+            else -> listOf(
+                "date" to ("Data" to 48f), "number" to ("Nr" to 42f), "times" to ("Od-do" to 58f),
+                "work" to ("Czas" to 46f), "overtime" to ("Nadg." to 48f), "series" to ("Seria" to 60f),
+                "route" to ("Trasa" to 145f), "trains" to ("Pociągi" to 88f)
+            )
+        }
         var x = MARGIN
         return widthsAndLabels.map { (key, pair) ->
             Column(key, pair.first, pair.second, x).also { x += pair.second }
@@ -192,7 +203,7 @@ object MonthlyReportPdf {
     }
 
     private fun drawSummary(canvas: Canvas, report: MonthlyReport, top: Float, regular: Typeface, bold: Typeface, mono: Typeface) {
-        val bottom = minOf(top + 101f, PAGE_HEIGHT - 50f)
+        val bottom = minOf(top + summaryHeight(report, regular), PAGE_HEIGHT - 50f)
         rect(canvas, MARGIN, top, PAGE_WIDTH - MARGIN, bottom, pale)
         text(canvas, "PODSUMOWANIE MIESIĄCA", MARGIN + 10f, top + 19f, 9f, bold, accent)
         val firstY = top + 42f
@@ -201,9 +212,14 @@ object MonthlyReportPdf {
         metric(canvas, "Służby", report.totals.dutyCount.toString(), MARGIN + 10f, firstY, regular, bold)
         metric(canvas, "Czas pracy", MonthlyReportBuilder.formatDuration(report.totals.workedMinutes), col2, firstY, regular, bold, mono)
         metric(canvas, "Nadgodziny", MonthlyReportBuilder.formatDuration(report.totals.overtimeMinutes), MARGIN + 10f, secondY, regular, bold, mono)
-        metric(canvas, "Norma", "${report.totals.normHours} h", col2, secondY, regular, bold)
+        metric(canvas, "Norma", MonthlyReportBuilder.formatNorm(report.totals.normMinutes), col2, secondY, regular, bold)
         if (report.includesKilometers) {
             text(canvas, "Kilometry: ${formatKm(report.totals.kilometers)} km", MARGIN + 10f, top + 88f, 8.5f, regular, ink)
+        }
+        if (report.includesAmounts && report.totals.amountGrosze != null) {
+            summaryAmountLines(report, regular).forEachIndexed { index, amountLine ->
+                text(canvas, amountLine, MARGIN + 10f, top + 108f + index * 10.2f, 8.5f, regular, ink)
+            }
         }
     }
 
@@ -222,6 +238,8 @@ object MonthlyReportPdf {
         "route" -> route
         "trains" -> trains
         "km" -> kilometers?.let(::formatKm) ?: "-"
+        "series" -> vehicleSeries
+        "fare" -> amountGrosze?.let(KilometerAmounts::format) ?: "-"
         else -> "-"
     }
 
@@ -263,6 +281,15 @@ object MonthlyReportPdf {
     }
 
     private fun formatKm(km: Double): String = String.format(Locale("pl"), "%.1f", km)
+
+    private fun summaryHeight(report: MonthlyReport, regular: Typeface): Float =
+        if (report.includesAmounts && report.totals.amountGrosze != null) 122f + (summaryAmountLines(report, regular).size - 1).coerceAtLeast(0) * 10.2f else 101f
+
+    private fun summaryAmountLines(report: MonthlyReport, regular: Typeface): List<String> {
+        val amount = report.totals.amountGrosze ?: return emptyList()
+        val rate = KilometerAmounts.format(BigInteger.valueOf(report.rateGrosz))
+        return wrap("Stawka: $rate/km · Szacowana kwota: ${KilometerAmounts.format(amount)}", CONTENT_WIDTH - 20f, 8.5f, regular)
+    }
 
     private fun text(canvas: Canvas, value: String, x: Float, y: Float, size: Float, typeface: Typeface, color: Int) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

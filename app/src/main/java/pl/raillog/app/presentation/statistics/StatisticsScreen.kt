@@ -33,6 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
@@ -70,23 +75,54 @@ import pl.raillog.app.core.util.AppPreferences
 import pl.raillog.app.domain.repository.DutyRepository
 import pl.raillog.app.domain.model.SeriesStatItem
 import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel,
     distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45,
     reportRepository: DutyRepository? = null,
     reportPreferences: AppPreferences? = null,
+    onWorkingNormChanged: () -> Unit = {},
     onNavigateToYearReview: () -> Unit = {}
 ) {
     val statisticsState by viewModel.statisticsState.collectAsState()
     val stats = statisticsState.statistics
     val planStats by viewModel.planStats.collectAsState()
     val selectedPeriod by viewModel.selectedPeriod.collectAsState()
+    val normOverridesFlow = remember(reportPreferences) { reportPreferences?.workingTimeNormOverridesFlow ?: flowOf(emptyMap()) }
+    val normOverrides by normOverridesFlow.collectAsState(initial = emptyMap())
+    val selectedMonth = (selectedPeriod as? SelectedPeriod.Month)?.yearMonth
+    val selectedNormMinutes = selectedMonth?.let { WorkingTimeNorm.resolveMinutes(it, normOverrides[it]) }
+    val selectedNormIsCustom = selectedMonth?.let(normOverrides::containsKey) == true
+    var normEditMonth by remember { mutableStateOf<YearMonth?>(null) }
+    var normHoursDraft by remember { mutableStateOf("") }
+    var normMinutesDraft by remember { mutableStateOf("") }
+    var showNormError by remember { mutableStateOf(false) }
+    fun openNormEditor(month: YearMonth) {
+        val minutes = WorkingTimeNorm.resolveMinutes(month, normOverrides[month])
+        normEditMonth = month
+        normHoursDraft = (minutes / 60).toString()
+        normMinutesDraft = (minutes % 60).toString()
+        showNormError = false
+    }
+    val draftNormMinutes = normEditMonth?.let {
+        WorkingTimeNorm.minutesFromFields(it, normHoursDraft.toIntOrNull(), normMinutesDraft.toIntOrNull())
+    }
+    val periodDuties = when (val p = statisticsState.period) {
+        is SelectedPeriod.Month -> statisticsState.duties.filter { YearMonth.from(it.date) == p.yearMonth }
+        is SelectedPeriod.Year -> statisticsState.duties.filter { it.date.year == p.year }
+        is SelectedPeriod.AllTime -> statisticsState.duties
+        null -> emptyList()
+    }
+    val periodFare = if (distanceEnabled && amountsEnabled && !statisticsState.isLoading && statisticsState.period == selectedPeriod) KilometerAmounts.forDuties(periodDuties, rateGrosz) else null
     val monthShareContent = (selectedPeriod as? SelectedPeriod.Month)
         ?.takeIf { statisticsState.period == it && !statisticsState.isLoading }
         ?.let { period ->
@@ -290,6 +326,8 @@ fun StatisticsScreen(
                         preferences = reportPreferences,
                         month = (selectedPeriod as SelectedPeriod.Month).yearMonth,
                         distanceEnabled = distanceEnabled,
+                        amountsEnabled = amountsEnabled,
+                        rateGrosz = rateGrosz,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -302,7 +340,7 @@ fun StatisticsScreen(
                     TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Plan: ${DutyTimeCalculator.formatDuration(plan.plannedMinutes)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
-                            Text("Wymiar (Kodeks pracy): ${plan.normHours} h", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Norma miesiąca: ${formatNormMinutes(selectedNormMinutes ?: plan.normHours * 60)} · ${if (selectedNormIsCustom) "Własna" else "Automatyczna"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Zapisane: ${DutyTimeCalculator.formatDuration(plan.savedMinutes)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -316,6 +354,18 @@ fun StatisticsScreen(
                     }
                 }
             } else if (stats.totalDuties == 0) {
+                if (selectedMonth != null && selectedNormMinutes != null) {
+                    item {
+                        MonthlyWorkingNormCard(
+                            month = selectedMonth,
+                            normMinutes = selectedNormMinutes,
+                            isCustom = selectedNormIsCustom,
+                            workedMinutes = 0,
+                            showProgress = false,
+                            onEdit = { openNormEditor(selectedMonth) }
+                        )
+                    }
+                }
                 item {
                     EmptyState(
                         illustration = { RailsIllustration(Modifier.width(100.dp).height(72.dp)) },
@@ -356,28 +406,22 @@ fun StatisticsScreen(
                                     }
                                 }
                                 if (stats.legsWithoutDistance > 0) Text("${stats.legsWithoutDistance} odcinków bez km", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (periodFare != null && periodFare.countedLegs > 0) Text("Kwota w okresie: ${KilometerAmounts.format(periodFare.grosze)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                 }
 
-                if (selectedPeriod is SelectedPeriod.Month) {
-                    val month = (selectedPeriod as SelectedPeriod.Month).yearMonth
-                    val normHours = WorkingTimeNorm.normHours(month)
+                if (selectedMonth != null && selectedNormMinutes != null) {
                     item {
-                        FormSectionHeader(title = "CZAS PRACY WOBEC NORMY")
-                        TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                val (workedValue, workedUnit) = cockpitHoursMinutes(stats.totalWorkedMinutes)
-                                RingGauge(
-                                    progress = if (normHours > 0) stats.totalWorkedMinutes / (normHours * 60f) else 0f,
-                                    centerText = "$workedValue${workedUnit?.let { " $it" } ?: ""}",
-                                    label = "PRACA",
-                                    modifier = Modifier.width(160.dp)
-                                )
-                                Text("Norma czasu pracy: $normHours h", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        MonthlyWorkingNormCard(
+                            month = selectedMonth,
+                            normMinutes = selectedNormMinutes,
+                            isCustom = selectedNormIsCustom,
+                            workedMinutes = stats.totalWorkedMinutes,
+                            showProgress = selectedNormMinutes > 0,
+                            onEdit = { openNormEditor(selectedMonth) }
+                        )
                     }
                 }
 
@@ -463,6 +507,65 @@ fun StatisticsScreen(
             }
         }
     }
+    val editingMonth = normEditMonth
+    if (editingMonth != null) {
+        val monthLabel = editingMonth.atDay(1)
+            .format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl")))
+            .replaceFirstChar { it.uppercase() }
+        val existingCustom = normOverrides.containsKey(editingMonth)
+        AlertDialog(
+            onDismissRequest = { normEditMonth = null },
+            title = { Text("Norma czasu pracy") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(monthLabel)
+                    OutlinedTextField(
+                        value = normHoursDraft,
+                        onValueChange = { value -> normHoursDraft = value; showNormError = false },
+                        label = { Text("Godziny") },
+                        suffix = { Text("h") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("working-norm-hours")
+                    )
+                    OutlinedTextField(
+                        value = normMinutesDraft,
+                        onValueChange = { value -> normMinutesDraft = value; showNormError = false },
+                        label = { Text("Minuty") },
+                        suffix = { Text("min") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("working-norm-minutes")
+                    )
+                    if (showNormError) Text(
+                        "Minuty muszą wynosić 0–59, a norma nie może przekraczać długości miesiąca.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = draftNormMinutes
+                    if (value == null) showNormError = true else {
+                        reportPreferences?.setCustomWorkingTimeNormMinutes(editingMonth, value)
+                        onWorkingNormChanged()
+                        normEditMonth = null
+                    }
+                }) { Text("Zapisz") }
+            },
+            dismissButton = {
+                Row {
+                    if (existingCustom) TextButton(onClick = {
+                        reportPreferences?.restoreDefaultWorkingTimeNorm(editingMonth)
+                        onWorkingNormChanged()
+                        normEditMonth = null
+                    }) { Text("Przywróć domyślną") }
+                    TextButton(onClick = { normEditMonth = null }) { Text("Anuluj") }
+                }
+            }
+        )
+    }
 }
 
 /** Minuty → para (wartość, jednostka) dla liczb kokpitowych: „8h"+"30m", „8h", „45"+"min", „0"+"min". */
@@ -472,6 +575,43 @@ private fun cockpitHoursMinutes(minutes: Int?): Pair<String, String?> = when {
     minutes / 60 > 0 && minutes % 60 > 0 -> "${minutes / 60}h" to "${minutes % 60}m"
     minutes / 60 > 0 -> "${minutes / 60}h" to null
     else -> "$minutes" to "min"
+}
+
+private fun formatNormMinutes(minutes: Int): String =
+    if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h ${minutes % 60} min"
+
+@Composable
+private fun MonthlyWorkingNormCard(
+    month: YearMonth,
+    normMinutes: Int,
+    isCustom: Boolean,
+    workedMinutes: Int,
+    showProgress: Boolean,
+    onEdit: () -> Unit
+) {
+    FormSectionHeader(title = "CZAS PRACY WOBEC NORMY")
+    TechnicalCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (showProgress && normMinutes > 0) {
+                val (workedValue, workedUnit) = cockpitHoursMinutes(workedMinutes)
+                RingGauge(
+                    progress = workedMinutes / normMinutes.toFloat(),
+                    centerText = "$workedValue${workedUnit?.let { " $it" } ?: ""}",
+                    label = "PRACA",
+                    modifier = Modifier.width(160.dp)
+                )
+            } else {
+                Text("Przepracowano: ${formatNormMinutes(workedMinutes)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Norma czasu pracy: ${formatNormMinutes(normMinutes)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Źródło: ${if (isCustom) "Własna" else "Automatyczna"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onEdit, modifier = Modifier.testTag("edit-working-norm")) { Text("Edytuj normę") }
+            }
+        }
+    }
 }
 
 @Composable
