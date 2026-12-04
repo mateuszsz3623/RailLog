@@ -874,30 +874,22 @@ private fun LegInputCard(
             }
 
             // Quick suggestion chips for vehicle on this leg
-            if (!leg.isPassenger && (frequentSeries.isNotEmpty() || recentVehicles.isNotEmpty())) {
+            val vehicleSuggestions = remember(recentVehicles, frequentSeries) {
+                VehicleSuggestions.combine(recentVehicles, frequentSeries)
+            }
+            if (!leg.isPassenger && vehicleSuggestions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Show recent exact vehicles if available
-                    items(recentVehicles.take(3)) { vehicle ->
+                    items(vehicleSuggestions) { suggestion ->
                         QuickChip(
-                            text = vehicle,
-                            leadingIcon = Icons.Default.Train,
-                            isSelected = leg.vehicle.equals(vehicle, ignoreCase = true),
-                            onClick = { onUpdate(leg.copy(vehicle = vehicle)) }
-                        )
-                    }
-                    // Show frequent series
-                    items(frequentSeries.take(4)) { series ->
-                        QuickChip(
-                            text = series,
-                            isSelected = leg.vehicle.startsWith(series, ignoreCase = true),
+                            text = suggestion.value,
+                            leadingIcon = if (suggestion.isFullVehicle) Icons.Default.Train else null,
+                            isSelected = VehicleSuggestions.isSelected(leg.vehicle, suggestion),
                             onClick = {
-                                val currentNumber = leg.vehicle.substringAfter("-", "").ifBlank { null }
-                                val newVeh = if (currentNumber != null) "$series-$currentNumber" else series
-                                onUpdate(leg.copy(vehicle = newVeh))
+                                onUpdate(leg.copy(vehicle = VehicleSuggestions.apply(leg.vehicle, suggestion)))
                             }
                         )
                     }
