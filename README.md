@@ -15,7 +15,7 @@
 - **KABINA PRO i nowa ikona** — odświeżony wygląd dziennika.
 - **Dziennik służb** — zapisuj godziny, nadgodziny, notatki oraz kolejne odcinki trasy z numerami pociągów i pojazdów. Dodawaj kilometry odcinków i korzystaj z pamięci tras. Godziny możesz wpisywać skrótem, np. `600` albo `6.15`, a szkic formularza zachowuje rozpoczęty wpis.
 - **Historia i podsumowania** — wyszukuj służby i przeglądaj statystyki. „Rok na torach” pokazuje roczne podsumowanie, a kolekcja zbiera pojazdy i stacje. Twórz karty do udostępniania oraz raport PDF. Eksportuj CSV przygotowany dla polskiego Excela lub kopię JSON do przywrócenia. Przed nadpisaniem danych aplikacja tworzy kopię awaryjną.
-- **Plan i kalendarz** — importuj plan z pliku ICS lub odświeżaj go z podanego linku HTTPS. Sugestie z historii ułatwiają uzupełnianie wpisów. Kalendarz służb działa w aplikacji. Możesz też synchronizować plan lub służby z wybranym kalendarzem urządzenia.
+- **Plan i kalendarz** — importuj plan z pliku ICS lub odświeżaj go z podanego linku HTTPS. Sugestie z historii ułatwiają uzupełnianie wpisów. Zapisane służby możesz jednorazowo dodać do wybranego kalendarza Androida; dalsza synchronizacja zależy od dostawcy kalendarza.
 - **Kontakt z autorem** — wyślij sugestię z ekranu „O aplikacji”.
 - **Kopie danych** — udostępnij plik kopii JSON ręcznie lub skonfiguruj opcjonalne połączenie z Dyskiem Google.
 - **Przypomnienia, widżet i skróty** — szybciej wracaj do dziennika i najczęstszych czynności.
@@ -39,7 +39,7 @@ Wersja diagnostyczna: [RailLog-debug.apk](https://github.com/mateuszsz3623/RailL
 
 ## Prywatność
 
-Wpisy i ustawienia są przechowywane lokalnie na urządzeniu. Kopia systemowa Androida może obejmować dane aplikacji, zależnie od ustawień Androida i używanej usługi. Eksporty, połączenie z Dyskiem Google, synchronizacja z kalendarzem urządzenia i pobieranie planu z linku HTTPS są opcjonalne. Instalacje z Google Play mogą korzystać z automatycznego sprawdzania dostępności aktualizacji. RailLog nie wymaga konta, nie wyświetla reklam i nie używa własnego serwera ani własnej analityki.
+Wpisy i ustawienia są przechowywane lokalnie na urządzeniu. Kopia systemowa Androida może obejmować dane aplikacji, zależnie od ustawień Androida i używanej usługi. Eksporty, połączenie z Dyskiem Google, dodawanie wybranych służb do kalendarza i pobieranie planu z linku HTTPS są opcjonalne. Instalacje z Google Play mogą korzystać z automatycznego sprawdzania dostępności aktualizacji. RailLog nie wymaga konta, nie wyświetla reklam i nie używa własnego serwera ani własnej analityki.
 
 [Polityka prywatności RailLog](https://nivemi.pl/raillog/polityka-prywatnosci/).
 

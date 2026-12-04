@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
+    init {
+        preferences.edit().remove("calendar_plan_enabled").remove("calendar_duties_enabled").apply()
+    }
     private val _distanceEnabled = MutableStateFlow(readDistanceEnabled())
     val distanceEnabledFlow: StateFlow<Boolean> = _distanceEnabled.asStateFlow()
     private val _hiddenYearReview = MutableStateFlow(readHiddenYearReview())
@@ -19,21 +22,6 @@ class AppPreferences(context: Context) {
     var calendarId: Long
         get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getLong("calendar_id", -1L) }
         set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putLong("calendar_id", value).apply() } }
-    var calendarDutiesEnabled: Boolean
-        get() = synchronized(CALENDAR_CONFIG_LOCK) { preferences.getBoolean("calendar_duties_enabled", false) }
-        set(value) { synchronized(CALENDAR_CONFIG_LOCK) { preferences.edit().putBoolean("calendar_duties_enabled", value).apply() } }
-
-    data class CalendarSyncSettings(val calendarId: Long, val dutiesEnabled: Boolean)
-    fun calendarSyncSettings(): CalendarSyncSettings = synchronized(CALENDAR_CONFIG_LOCK) {
-        CalendarSyncSettings(preferences.getLong("calendar_id", -1L),
-            preferences.getBoolean("calendar_duties_enabled", false))
-    }
-    fun disableCalendarSyncIfSelected(calendarId: Long): Boolean = synchronized(CALENDAR_CONFIG_LOCK) {
-        if (preferences.getLong("calendar_id", -1L) != calendarId) return@synchronized false
-        preferences.edit().putBoolean("calendar_plan_enabled", false)
-            .putBoolean("calendar_duties_enabled", false).apply()
-        true
-    }
 
     data class PlanLinkSnapshot(val url: String, val generation: Long, val lastRefreshAt: Long, val candidateInProgress: Boolean)
     fun planLinkSnapshot(): PlanLinkSnapshot = readPlanLinkSnapshot()

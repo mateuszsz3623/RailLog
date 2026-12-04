@@ -21,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
-import pl.raillog.app.core.calendar.CalendarSync
 import pl.raillog.app.core.plan.PlanRefreshCoordinator
 import pl.raillog.app.core.plan.PlanRefreshWorker
 
@@ -34,10 +33,6 @@ class RailLogApplication : Application() {
 
     fun requestWidgetRefresh() {
         applicationScope.launch { runCatching { RailLogWidget().updateAll(this@RailLogApplication) } }
-    }
-
-    fun requestCalendarSync() {
-        applicationScope.launch { runCatching { CalendarSync.synchronize(this@RailLogApplication) } }
     }
 
 
@@ -65,9 +60,6 @@ class RailLogApplication : Application() {
         database = RailLogDatabase.getDatabase(this)
         dutyRepository = DutyRepositoryImpl(database.dutyDao(), AutoBackupStore(File(filesDir, "auto_backup")))
         planRepository = PlanRepositoryImpl(database.plannedDutyDao())
-        applicationScope.launch {
-            dutyRepository.getAllDuties().collect { CalendarSync.synchronize(this@RailLogApplication) }
-        }
         val preferences = AppPreferences(this)
         PlanRefreshCoordinator.recoverInterruptedCandidate(preferences)
         if (preferences.driveConnected && preferences.driveBackupIntervalDays > 0) {

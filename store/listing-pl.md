@@ -27,7 +27,7 @@ Przeglądaj służby, statystyki i podsumowanie roku. Wyszukuj wpisy, zapisuj ko
 
 📅 Plan i kalendarz
 
-Zaimportuj plan z pliku ICS albo odświeżaj go z podanego adresu HTTPS. Możesz też włączyć zapisywanie planu lub służb w wybranym kalendarzu urządzenia.
+Zaimportuj plan z pliku ICS albo odświeżaj go z podanego adresu HTTPS. Zapisane służby możesz jednorazowo dodać do wybranego kalendarza Androida. Dalsza synchronizacja zależy od dostawcy kalendarza.
 
 🔒 Dane pod Twoją kontrolą
 

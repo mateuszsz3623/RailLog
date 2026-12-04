@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -24,7 +25,9 @@ import pl.raillog.app.core.drive.DriveBackupPolicy
 import pl.raillog.app.core.drive.DriveSession
 import pl.raillog.app.core.drive.DriveFile
 import pl.raillog.app.core.calendar.CalendarSync
+import pl.raillog.app.core.calendar.CalendarDutySelection
 import pl.raillog.app.core.calendar.WritableCalendar
+import pl.raillog.app.domain.model.Duty
 import pl.raillog.app.core.plan.PlanRefreshCoordinator
 import pl.raillog.app.core.plan.PlanRefreshOutcome
 import pl.raillog.app.core.plan.PlanRefreshWorker
@@ -76,8 +79,19 @@ class SettingsViewModel(
     val calendars: StateFlow<List<WritableCalendar>> = _calendars.asStateFlow()
     private val _calendarId = MutableStateFlow(appPreferences.calendarId)
     val calendarId: StateFlow<Long> = _calendarId.asStateFlow()
-    private val _calendarDuties = MutableStateFlow(appPreferences.calendarDutiesEnabled)
-    val calendarDuties: StateFlow<Boolean> = _calendarDuties.asStateFlow()
+    private val _calendarDutiesList = MutableStateFlow<List<Duty>>(emptyList())
+    val calendarDutiesList: StateFlow<List<Duty>> = _calendarDutiesList.asStateFlow()
+    private val _allDuties = MutableStateFlow<List<Duty>>(emptyList())
+    private val _calendarAdding = MutableStateFlow(false)
+    val calendarAdding: StateFlow<Boolean> = _calendarAdding.asStateFlow()
+    private val _calendarFrom = MutableStateFlow(LocalDate.now())
+    val calendarFrom: StateFlow<LocalDate> = _calendarFrom.asStateFlow()
+    private val _calendarTo = MutableStateFlow(LocalDate.now())
+    val calendarTo: StateFlow<LocalDate> = _calendarTo.asStateFlow()
+    private val _calendarRangeError = MutableStateFlow<String?>(null)
+    val calendarRangeError: StateFlow<String?> = _calendarRangeError.asStateFlow()
+    private val _calendarSelected = MutableStateFlow<Set<Long>>(emptySet())
+    val calendarSelected: StateFlow<Set<Long>> = _calendarSelected.asStateFlow()
     private val _calendarRemoving = MutableStateFlow(false)
     val calendarRemoving: StateFlow<Boolean> = _calendarRemoving.asStateFlow()
     private val _planLinkInput = MutableStateFlow(appPreferences.planLinkSnapshot().url)
@@ -151,25 +165,83 @@ class SettingsViewModel(
     fun loadCalendars() { appContext?.let { context -> viewModelScope.launch {
         _calendars.value = withContext(Dispatchers.IO) { CalendarSync.writableCalendars(context) }
     } } }
-    fun selectCalendar(id: Long) { appPreferences.calendarId = id; _calendarId.value = id; requestCalendarSync() }
-    fun setCalendarDuties(enabled: Boolean) { appPreferences.calendarDutiesEnabled = enabled; _calendarDuties.value = enabled; requestCalendarSync() }
-    fun removeCalendarEvents() { appContext?.let { context -> viewModelScope.launch {
-        _calendarRemoving.value = true
-        try {
-            val result = withContext(Dispatchers.IO) { CalendarSync.removeRailLogEvents(context) }
-            _calendarId.value = appPreferences.calendarId
-            _calendarDuties.value = appPreferences.calendarDutiesEnabled
-            val message = when {
-                !result.success -> "Nie udało się potwierdzić usunięcia wszystkich wydarzeń RailLog. Możesz ponowić próbę."
-                result.deletedCount == 0 && result.syncDisabled -> "W wybranym kalendarzu nie ma aktywnych wydarzeń RailLog. Synchronizacja wyłączona."
-                result.deletedCount == 0 -> "W wybranym kalendarzu nie ma aktywnych wydarzeń RailLog. Ustawienia nowego kalendarza pozostają bez zmian."
-                result.syncDisabled -> "Usunięto ${result.deletedCount} wydarzeń RailLog. Synchronizacja wyłączona."
-                else -> "Usunięto ${result.deletedCount} wydarzeń RailLog ze starego kalendarza. Ustawienia nowego pozostają bez zmian."
+    fun selectCalendar(id: Long) {
+        if (_calendarAdding.value || _calendarRemoving.value) return
+        appPreferences.calendarId = id
+        _calendarId.value = id
+    }
+
+    fun setCalendarRange(from: LocalDate, to: LocalDate) {
+        if (from > to) {
+            _calendarRangeError.value = "Data początkowa nie może być późniejsza niż końcowa."
+            return
+        }
+        _calendarRangeError.value = null
+        _calendarFrom.value = from
+        _calendarTo.value = to
+        refreshCalendarDutySelection()
+    }
+
+    private fun refreshCalendarDutySelection() {
+        val filtered = CalendarDutySelection.inRange(_allDuties.value, _calendarFrom.value, _calendarTo.value)
+        _calendarDutiesList.value = filtered
+        _calendarSelected.value = _calendarSelected.value.intersect(filtered.map { it.id }.toSet())
+    }
+
+    fun toggleCalendarDuty(id: Long, checked: Boolean) {
+        _calendarSelected.value = if (checked) _calendarSelected.value + id else _calendarSelected.value - id
+    }
+
+    fun selectAllCalendarDuties() {
+        _calendarSelected.value = calendarDutiesList.value.map { it.id }.toSet()
+    }
+    fun addSelectedCalendarDuties() {
+        val context = appContext ?: return
+        viewModelScope.launch {
+            val selected = CalendarDutySelection.selected(_calendarDutiesList.value, _calendarSelected.value)
+            if (selected.isEmpty() || _calendarAdding.value || _calendarRemoving.value ||
+                _calendarId.value < 0 || _calendarRangeError.value != null
+            ) return@launch
+
+            _calendarAdding.value = true
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    CalendarSync.addDuties(context, _calendarId.value, selected)
+                }
+                val message = if (result.success) {
+                    "Dodano ${result.added}, pominięto ${result.alreadyPresent} już istniejących wydarzeń. " +
+                        "Zapisano w kalendarzu Androida. Późniejsza synchronizacja Google zależy od dostawcy."
+                } else {
+                    "Dodano ${result.added}, już istniało ${result.alreadyPresent}, " +
+                        "nie udało się dodać ${result.failed}. Możesz ponowić próbę."
+                }
+                _events.emit(SettingsEvent.ShowMessage(message))
+            } finally {
+                _calendarAdding.value = false
             }
-            _events.emit(SettingsEvent.ShowMessage(message))
-        } finally { _calendarRemoving.value = false }
-    } } }
-    private fun requestCalendarSync() { (appContext?.applicationContext as? pl.raillog.app.RailLogApplication)?.requestCalendarSync() }
+        }
+    }
+
+    fun removeCalendarEvents() {
+        val context = appContext ?: return
+        viewModelScope.launch {
+            if (_calendarAdding.value || _calendarRemoving.value) return@launch
+            _calendarRemoving.value = true
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    CalendarSync.removeRailLogEvents(context)
+                }
+                val message = if (!result.success) {
+                    "Nie udało się potwierdzić usunięcia wszystkich wydarzeń RailLog. Możesz ponowić próbę."
+                } else {
+                    "Usunięto ${result.deletedCount} wydarzeń RailLog z wybranego kalendarza."
+                }
+                _events.emit(SettingsEvent.ShowMessage(message))
+            } finally {
+                _calendarRemoving.value = false
+            }
+        }
+    }
     private fun scheduleDriveBackup() {
         appContext?.let { DriveBackupWorker.schedule(it, _driveInterval.value, _driveWifiOnly.value) }
     }
@@ -356,6 +428,12 @@ class SettingsViewModel(
     init {
         refreshAutoBackup()
         if (appContext?.let(CalendarSync::hasPermissions) == true) loadCalendars()
+        viewModelScope.launch {
+            repository.getAllDuties().collect { duties ->
+                _allDuties.value = duties
+                refreshCalendarDutySelection()
+            }
+        }
     }
 
     fun importPlan(icsText: String) {

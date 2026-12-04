@@ -47,14 +47,12 @@ class CalendarSyncProviderTest {
         provider.reset()
         prefs = AppPreferences(app)
         prefs.calendarId = -1
-        prefs.calendarDutiesEnabled = false
         app.database.dutyDao().deleteAllDuties()
         app.database.plannedDutyDao().clearAll()
     }
 
     @After
     fun tearDown() = runBlocking {
-        prefs.calendarDutiesEnabled = false
         prefs.calendarId = -1
         app.database.dutyDao().deleteAllDuties()
         app.database.plannedDutyDao().clearAll()
@@ -62,45 +60,63 @@ class CalendarSyncProviderTest {
     }
 
     @Test
-    fun deletingDutyFromJournalRemovesRecentProviderEventAndKeepsHistoryAndForeignEvents() = runBlocking {
+    fun addingIsOneShotDeduplicatesBySourceIdAndOnlyTouchesChosenCalendar() = runBlocking {
         val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
         provider.addCalendar(10)
         provider.addCalendar(20)
-        val historyId = provider.addEvent(10, "History", "#raillog\n#raillog-duty-77", today.minusDays(90))
-        val existingPlanId = provider.addEvent(10, "Imported plan", "#raillog\n#raillog-plan-123", today.minusDays(1))
-        val foreignId = provider.addEvent(10, "Appointment", "Private appointment", today.minusDays(1))
-        val otherCalendarId = provider.addEvent(20, "Other calendar", "#raillog\n#raillog-duty-88", today)
-
+        val otherCalendarId = provider.addEvent(20, "Other calendar", "#raillog\n#raillog-duty-77", today)
         val dutyId = app.dutyRepository.saveDuty(
-            Duty(date = today.minusDays(1), startTime = "08:00", endTime = "10:00", dutyDurationMinutes = 120)
+            Duty(date = today.minusDays(100), startTime = "22:00", endTime = "02:00", dutyDurationMinutes = 240)
         )
-        prefs.calendarId = 10
-        prefs.calendarDutiesEnabled = true
-        assertTrue(app.planRepository.getPlannedDuties().first().isEmpty())
-        assertTrue(CalendarSync.synchronize(app))
-        assertTrue(provider.activeEvents(10).any { it.id == existingPlanId })
-        val dutyEvent = provider.activeEvents(10).single { it.description.contains("#raillog-duty-$dutyId") }
-        val cursorResult = app.dutyRepository.getAllDuties().first()
-        assertTrue(cursorResult.any { it.id == dutyId })
-
-        app.dutyRepository.deleteDuty(dutyId)
-        assertTrue(CalendarSync.synchronize(app))
-
-        assertFalse(provider.activeEvents(10).any { it.id == dutyEvent.id })
-        assertFalse(provider.activeEvents(10).any { it.description.contains("#raillog-duty-$dutyId") })
-        assertTrue(provider.activeEvents(10).any { it.id == historyId })
-        assertTrue(provider.activeEvents(10).any { it.id == existingPlanId })
-        assertTrue(provider.activeEvents(10).any { it.id == foreignId })
+        val duty = app.dutyRepository.getAllDuties().first().single()
+        val first = CalendarSync.addDuties(app, 10, listOf(duty))
+        assertEquals(1, first.added)
+        assertEquals(0, first.alreadyPresent)
+        val retry = CalendarSync.addDuties(app, 10, listOf(duty))
+        assertTrue(retry.success)
+        assertEquals(0, retry.added)
+        assertEquals(1, retry.alreadyPresent)
+        assertEquals(1, provider.activeEvents(10).count { it.description.contains("#raillog-duty-$dutyId") })
         assertTrue(provider.activeEvents(20).any { it.id == otherCalendarId })
-        val dutyEventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, dutyEvent.id)
-        assertEquals(1, provider.deletedUris.count { it == dutyEventUri })
+        assertEquals(0, provider.activeEvents(10).single().allDay)
+        assertTrue(provider.activeEvents(10).single().endMillis > provider.activeEvents(10).single().startMillis)
+    }
 
-        val clearResult = CalendarSync.removeRailLogEvents(app)
-        assertTrue(clearResult.success)
-        assertTrue(provider.activeEvents(10).none { it.id == existingPlanId })
-        assertTrue(provider.activeEvents(10).none { it.id == historyId })
-        assertTrue(provider.activeEvents(10).any { it.id == foreignId })
-        assertTrue(provider.activeEvents(20).any { it.id == otherCalendarId })
+    @Test
+    fun preferencesMigrationClearsLegacyAutomaticCalendarSwitches() {
+        val legacyPrefs = app.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
+        legacyPrefs.edit()
+            .putBoolean("calendar_plan_enabled", true)
+            .putBoolean("calendar_duties_enabled", true)
+            .commit()
+
+        AppPreferences(app)
+
+        assertFalse(legacyPrefs.contains("calendar_plan_enabled"))
+        assertFalse(legacyPrefs.contains("calendar_duties_enabled"))
+    }
+
+    @Test
+    fun partialBatchFailureReportsWrittenEventsAndRetryCompletesRemainingDuty() = runBlocking {
+        provider.addCalendar(10)
+        val duties = (1L..401L).map { id ->
+            Duty(id = id, date = LocalDate.of(2026, 1, 1).plusDays(id), startTime = "08:00", endTime = "09:00")
+        }
+        provider.throwOnInsertAttempt = 401
+
+        val partial = CalendarSync.addDuties(app, 10, duties)
+
+        assertEquals(400, partial.added)
+        assertEquals(0, partial.alreadyPresent)
+        assertEquals(1, partial.failed)
+        provider.throwOnInsertAttempt = null
+
+        val retry = CalendarSync.addDuties(app, 10, duties)
+
+        assertTrue(retry.success)
+        assertEquals(1, retry.added)
+        assertEquals(400, retry.alreadyPresent)
+        assertEquals(401, provider.activeEvents(10).size)
     }
 
     @Test
@@ -113,7 +129,6 @@ class CalendarSyncProviderTest {
         val unmarkedId = provider.addEvent(10, "Own event", "#raillog", today)
         val otherCalendarId = provider.addEvent(20, "Other", "#raillog\n#raillog-duty-10", today)
         prefs.calendarId = 10
-        prefs.calendarDutiesEnabled = true
         app.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE).edit()
             .putBoolean("calendar_plan_enabled", true).commit()
 
@@ -121,9 +136,8 @@ class CalendarSyncProviderTest {
 
         assertTrue(result.success)
         assertEquals(2, result.deletedCount)
-        assertTrue(result.syncDisabled)
         assertFalse(app.getSharedPreferences("raillog_app_prefs", Context.MODE_PRIVATE)
-            .getBoolean("calendar_plan_enabled", true))
+            .contains("calendar_plan_enabled"))
         assertEquals(setOf(unmarkedId), provider.activeEvents(10).map { it.id }.toSet())
         assertTrue(provider.activeEvents(20).any { it.id == otherCalendarId })
         assertTrue(provider.deletedUris.contains(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, firstRailLogId)))
@@ -131,18 +145,16 @@ class CalendarSyncProviderTest {
     }
 
     @Test
-    fun failedDeleteDoesNotReportSuccessOrDisableSyncAndNoMatchIsReportedAsZero() = runBlocking {
+    fun failedDeleteDoesNotReportSuccessAndNoMatchIsReportedAsZero() = runBlocking {
         val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
         provider.addCalendar(10)
         val ownedId = provider.addEvent(10, "Owned", "#raillog\n#raillog-duty-12", today)
         prefs.calendarId = 10
-        prefs.calendarDutiesEnabled = true
         provider.ignoreDeletes = true
 
         val failed = CalendarSync.removeRailLogEvents(app)
         assertFalse(failed.success)
         assertEquals(0, failed.deletedCount)
-        assertTrue(prefs.calendarDutiesEnabled)
         assertTrue(provider.activeEvents(10).any { it.id == ownedId })
 
         provider.ignoreDeletes = false
@@ -155,11 +167,9 @@ class CalendarSyncProviderTest {
         assertTrue(provider.activeEvents(10).isEmpty())
 
         provider.zeroCountButMarkDeleted = false
-        prefs.calendarDutiesEnabled = true
         val noMatch = CalendarSync.removeRailLogEvents(app)
         assertTrue(noMatch.success)
         assertEquals(0, noMatch.deletedCount)
-        assertTrue(noMatch.syncDisabled)
     }
 
     private class FakeCalendarProvider : ContentProvider() {
@@ -183,6 +193,8 @@ class CalendarSyncProviderTest {
         var zeroCountButMarkDeleted = false
         var zeroCountDeleteCalls = 0
         var markDeleted = true
+        var throwOnInsertAttempt: Int? = null
+        private var insertAttempts = 0
         private var nextId = 1L
 
         fun reset() {
@@ -193,6 +205,8 @@ class CalendarSyncProviderTest {
             zeroCountButMarkDeleted = false
             zeroCountDeleteCalls = 0
             markDeleted = true
+            throwOnInsertAttempt = null
+            insertAttempts = 0
             nextId = 1L
         }
 
@@ -248,6 +262,8 @@ class CalendarSyncProviderTest {
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? {
             if (uri.pathSegments.firstOrNull() != "events") return null
+            insertAttempts += 1
+            if (insertAttempts == throwOnInsertAttempt) throw IllegalStateException("Injected batch failure")
             val row = EventRow(
                 id = nextId++,
                 calendarId = values?.getAsLong(CalendarContract.Events.CALENDAR_ID) ?: return null,

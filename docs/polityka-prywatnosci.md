@@ -32,7 +32,7 @@ Kopie są tworzone ręcznie albo okresowo, jeśli użytkownik włączy harmonogr
 
 ### Kalendarz urządzenia
 
-Za zgodą użytkownika RailLog odczytuje dostępne kalendarze i zapisuje do wybranego kalendarza wydarzenia planu lub służb. Użytkownik wybiera kalendarz oraz zakres synchronizacji. Wydarzenia mogą zawierać terminy, opis i szczegóły wpisu. Dostawca kalendarza przechowuje je i może synchronizować z powiązanym kontem. RailLog nie wysyła ich do własnego serwera. Wyłączenie synchronizacji zatrzymuje dalsze aktualizacje. Funkcja usuwania wydarzeń RailLog usuwa rozpoznane wydarzenia z wybranego kalendarza.
+Za zgodą użytkownika RailLog odczytuje dostępne kalendarze i jednorazowo zapisuje wybrane, zapisane służby do wskazanego kalendarza. Użytkownik wybiera kalendarz, zakres dat i konkretne służby. Wydarzenia mogą zawierać terminy, trasę i szczegóły służby. Dostawca kalendarza przechowuje je i może synchronizować z powiązanym kontem według własnych ustawień. RailLog nie wysyła ich do własnego serwera. Późniejsze zmiany lub usunięcie służby w RailLog nie zmieniają wydarzenia. Funkcja usuwania wydarzeń RailLog usuwa oznaczone wydarzenia z wybranego kalendarza.
 
 ### Plan z adresu HTTPS i import ICS
 

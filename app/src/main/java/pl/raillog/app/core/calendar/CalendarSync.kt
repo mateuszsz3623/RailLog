@@ -10,16 +10,15 @@ import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.flow.first
-import java.time.LocalDate
-import java.time.ZoneId
-import pl.raillog.app.RailLogApplication
 import pl.raillog.app.core.util.AppPreferences
+import pl.raillog.app.domain.model.Duty
 
 data class WritableCalendar(val id: Long, val displayName: String, val accountName: String)
+data class CalendarAddResult(val added: Int, val alreadyPresent: Int, val failed: Int) {
+    val success: Boolean get() = failed == 0
+}
 data class CalendarClearResult(
     val success: Boolean,
-    val syncDisabled: Boolean = false,
     val deletedCount: Int = 0
 )
 
@@ -59,57 +58,58 @@ object CalendarSync {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun synchronize(context: Context): Boolean = mutex.withLock {
-        if (!hasPermissions(context)) return@withLock false
-        val app = context.applicationContext as? RailLogApplication ?: return@withLock false
-        val prefs = AppPreferences(context)
-        val settings = prefs.calendarSyncSettings()
-        val calendarId = settings.calendarId
-        if (calendarId < 0 || writableCalendars(context).none { it.id == calendarId }) return@withLock false
-        runCatching {
-            val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
-            val fromDay = today.minusDays(60)
-            val duties = app.dutyRepository.getAllDuties().first()
-            val events = if (settings.dutiesEnabled) {
-                duties.filter { it.date in fromDay..today }.map(CalendarEventMapper::fromDuty)
-            } else emptyList()
-            val activeEvents = queryActiveEvents(context, calendarId) ?: return@runCatching false
-            val staleIds = activeEvents.filter {
-                CalendarCleanupPolicy.shouldDeleteDuty(it.description, it.startMillis, it.allDay, fromDay)
-            }.map(ActiveEvent::id)
-            val operations = ArrayList<ContentProviderOperation>()
-            staleIds.forEach { id ->
-                operations += ContentProviderOperation.newDelete(
-                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
-                ).withExpectedCount(1).build()
-            }
-            events.forEach { event ->
-                val values = ContentValues().apply {
-                    put(CalendarContract.Events.CALENDAR_ID, calendarId)
-                    put(CalendarContract.Events.TITLE, event.title)
-                    put(CalendarContract.Events.DTSTART, event.startMillis)
-                    put(CalendarContract.Events.DTEND, event.endMillis)
-                    put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
-                    put(CalendarContract.Events.EVENT_TIMEZONE, event.timeZone)
-                    put(CalendarContract.Events.DESCRIPTION, event.description)
+    suspend fun addDuties(context: Context, calendarId: Long, duties: List<Duty>): CalendarAddResult = mutex.withLock {
+        val unique = duties.distinctBy { it.id }
+        if (!hasPermissions(context) || writableCalendars(context).none { it.id == calendarId }) {
+            return@withLock CalendarAddResult(0, 0, unique.size)
+        }
+        try {
+            val existing = queryActiveEvents(context, calendarId)
+                ?: return@withLock CalendarAddResult(0, 0, unique.size)
+            val known = existing.mapNotNull { event ->
+                CalendarCleanupPolicy.dutySourceId(event.description)
+            }.toSet()
+            val pending = unique.filter { it.id !in known }
+            val already = unique.size - pending.size
+            var inserted = 0
+            pending.chunked(400).forEach { chunk ->
+                val ops = chunk.map { duty ->
+                    val event = CalendarEventMapper.fromDuty(duty)
+                    val values = ContentValues().apply {
+                        put(CalendarContract.Events.CALENDAR_ID, calendarId)
+                        put(CalendarContract.Events.TITLE, event.title)
+                        put(CalendarContract.Events.DTSTART, event.startMillis)
+                        put(CalendarContract.Events.DTEND, event.endMillis)
+                        put(CalendarContract.Events.ALL_DAY, if (event.allDay) 1 else 0)
+                        put(CalendarContract.Events.EVENT_TIMEZONE, event.timeZone)
+                        put(CalendarContract.Events.DESCRIPTION, event.description)
+                    }
+                    ContentProviderOperation.newInsert(CalendarContract.Events.CONTENT_URI).withValues(values).build()
                 }
-                operations += ContentProviderOperation.newInsert(CalendarContract.Events.CONTENT_URI)
-                    .withValues(values).build()
+                try {
+                    val results = context.contentResolver.applyBatch(CalendarContract.AUTHORITY, ArrayList(ops))
+                    inserted += results.count { it.uri != null }
+                    if (results.any { it.uri == null }) {
+                        return@withLock CalendarAddResult(inserted, already, pending.size - inserted)
+                    }
+                } catch (_: Exception) {
+                    val persistedEvents = runCatching { queryActiveEvents(context, calendarId) }.getOrNull()
+                        ?: return@withLock CalendarAddResult(inserted, already, pending.size - inserted)
+                    val persisted = persistedEvents.mapNotNull { CalendarCleanupPolicy.dutySourceId(it.description) }.toSet()
+                    inserted = pending.count { it.id in persisted && it.id !in known }
+                    return@withLock CalendarAddResult(inserted, already, pending.size - inserted)
+                }
             }
-            val batchResults = operations.chunked(400).flatMap {
-                context.contentResolver.applyBatch(CalendarContract.AUTHORITY, ArrayList(it)).toList()
-            }
-            if (batchResults.take(staleIds.size).any { it.count != 1 }) return@runCatching false
-            val remainingIds = queryActiveEvents(context, calendarId)?.mapTo(mutableSetOf(), ActiveEvent::id)
-                ?: return@runCatching false
-            staleIds.none(remainingIds::contains)
-        }.getOrDefault(false)
+            CalendarAddResult(inserted, already, 0)
+        } catch (_: Exception) {
+            CalendarAddResult(0, 0, unique.size)
+        }
     }
 
     suspend fun removeRailLogEvents(context: Context): CalendarClearResult = mutex.withLock {
         if (!hasPermissions(context)) return@withLock CalendarClearResult(false)
         val prefs = AppPreferences(context)
-        val calendarId = prefs.calendarSyncSettings().calendarId
+        val calendarId = prefs.calendarId
         if (calendarId < 0 || writableCalendars(context).none { it.id == calendarId }) return@withLock CalendarClearResult(false)
         runCatching {
             val activeEvents = queryActiveEvents(context, calendarId)
@@ -117,11 +117,7 @@ object CalendarSync {
             val ids = activeEvents.filter { CalendarCleanupPolicy.hasRailLogSource(it.description) }.map(ActiveEvent::id)
             val deletion = deleteEventsById(context, calendarId, ids)
             if (!deletion.success) return@runCatching CalendarClearResult(false, deletedCount = deletion.deletedCount)
-            CalendarClearResult(
-                success = true,
-                syncDisabled = prefs.disableCalendarSyncIfSelected(calendarId),
-                deletedCount = deletion.deletedCount
-            )
+            CalendarClearResult(success = true, deletedCount = deletion.deletedCount)
         }.getOrDefault(CalendarClearResult(false))
     }
 

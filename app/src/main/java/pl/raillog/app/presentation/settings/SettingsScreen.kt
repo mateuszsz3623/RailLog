@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -86,6 +91,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import pl.raillog.app.BuildConfig
@@ -130,8 +139,18 @@ fun SettingsScreen(
     val driveFiles by viewModel.driveFiles.collectAsState()
     val calendarChoices by viewModel.calendars.collectAsState()
     val selectedCalendarId by viewModel.calendarId.collectAsState()
-    val calendarDutiesEnabled by viewModel.calendarDuties.collectAsState()
+    val selectedCalendar = calendarChoices.firstOrNull { it.id == selectedCalendarId }
     val calendarRemoving by viewModel.calendarRemoving.collectAsState()
+    val calendarDutyList by viewModel.calendarDutiesList.collectAsState()
+    val calendarSelected by viewModel.calendarSelected.collectAsState()
+    val calendarFrom by viewModel.calendarFrom.collectAsState()
+    val calendarTo by viewModel.calendarTo.collectAsState()
+    val calendarRangeError by viewModel.calendarRangeError.collectAsState()
+    val calendarAdding by viewModel.calendarAdding.collectAsState()
+    val calendarBusy = calendarAdding || calendarRemoving
+    var showCalendarDutyPicker by remember { mutableStateOf(false) }
+    var showCalendarFromPicker by remember { mutableStateOf(false) }
+    var showCalendarToPicker by remember { mutableStateOf(false) }
     var showCalendarPicker by remember { mutableStateOf(false) }
     var showCalendarClearConfirmation by remember { mutableStateOf(false) }
     var pendingCalendarAction by remember { mutableStateOf<String?>(null) }
@@ -139,8 +158,8 @@ fun SettingsScreen(
         val granted = result.values.all { it }
         if (granted) {
             viewModel.loadCalendars()
-            if (pendingCalendarAction == "duties") viewModel.setCalendarDuties(true)
-            else if (pendingCalendarAction == "picker") showCalendarPicker = true
+            if (pendingCalendarAction == "picker") showCalendarPicker = true
+            else if (pendingCalendarAction == "add") viewModel.addSelectedCalendarDuties()
         } else Toast.makeText(context, "Zezwól na dostęp do kalendarza w ustawieniach telefonu", Toast.LENGTH_LONG).show()
         pendingCalendarAction = null
     }
@@ -148,7 +167,7 @@ fun SettingsScreen(
         if (CalendarSync.hasPermissions(context)) {
             viewModel.loadCalendars()
             if (action == "picker") showCalendarPicker = true
-            else viewModel.setCalendarDuties(true)
+            else if (action == "add") viewModel.addSelectedCalendarDuties()
         } else {
             pendingCalendarAction = action
             calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
@@ -517,20 +536,43 @@ fun SettingsScreen(
                 FormSectionHeader(title = "KALENDARZ")
                 TechnicalCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Wybierz kalendarz telefonu, do którego RailLog będzie dodawał zapisane służby.",
+                        Text("Dodawanie zapisuje wybrane służby jednorazowo w kalendarzu Androida. Późniejsza synchronizacja z Google zależy od dostawcy kalendarza.",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { requestCalendarPermission("picker") }, enabled = !calendarRemoving, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { requestCalendarPermission("picker") }, enabled = !calendarBusy, modifier = Modifier.fillMaxWidth()) {
                             Text(calendarChoices.firstOrNull { it.id == selectedCalendarId }?.let { "${it.displayName} · ${it.accountName}" }
                                 ?: "WYBIERZ KALENDARZ")
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Zapisane służby w kalendarzu", modifier = Modifier.weight(1f))
-                            Switch(checked = calendarDutiesEnabled, enabled = !calendarRemoving, onCheckedChange = { enabled ->
-                                if (enabled) requestCalendarPermission("duties") else viewModel.setCalendarDuties(false)
-                            })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showCalendarFromPicker = true }, enabled = !calendarBusy, modifier = Modifier.weight(1f)) {
+                                Text("Od: ${calendarFrom.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
+                            }
+                            OutlinedButton(onClick = { showCalendarToPicker = true }, enabled = !calendarBusy, modifier = Modifier.weight(1f)) {
+                                Text("Do: ${calendarTo.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}")
+                            }
                         }
-                        OutlinedButton(onClick = { showCalendarClearConfirmation = true }, enabled = !calendarRemoving, modifier = Modifier.fillMaxWidth()) {
+                        calendarRangeError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        when {
+                            selectedCalendarId < 0 -> Text("Najpierw wybierz kalendarz z prawem zapisu.", style = MaterialTheme.typography.bodySmall)
+                            calendarChoices.none { it.id == selectedCalendarId } -> Text("Brak dostępu do wybranego kalendarza. Sprawdź zgodę Androida lub wybierz inny.", style = MaterialTheme.typography.bodySmall)
+                            calendarDutyList.isEmpty() -> Text("Brak zapisanych służb w tym zakresie.", style = MaterialTheme.typography.bodySmall)
+                            else -> Text("Wyniki: ${calendarDutyList.size}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(onClick = { viewModel.selectAllCalendarDuties() }, enabled = calendarDutyList.isNotEmpty() && !calendarBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("ZAZNACZ WSZYSTKIE WYNIKI")
+                        }
+                        Text("Zaznaczono: ${calendarSelected.size}")
+                        OutlinedButton(onClick = { showCalendarDutyPicker = true }, enabled = calendarDutyList.isNotEmpty() && !calendarBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("WYBIERZ SŁUŻBY")
+                        }
+                        Button(
+                            onClick = { if (selectedCalendarId >= 0 && calendarSelected.isNotEmpty()) requestCalendarPermission("add") },
+                            enabled = selectedCalendarId >= 0 && calendarSelected.isNotEmpty() && !calendarBusy && calendarRangeError == null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (calendarAdding) "DODAWANIE…" else "DODAJ ZAZNACZONE DO KALENDARZA")
+                        }
+                        OutlinedButton(onClick = { showCalendarClearConfirmation = true }, enabled = !calendarBusy, modifier = Modifier.fillMaxWidth()) {
                             Text(if (calendarRemoving) "USUWANIE WYDARZEŃ…" else "USUŃ WYDARZENIA RAILLOG Z KALENDARZA")
                         }
                     }
@@ -858,6 +900,72 @@ fun SettingsScreen(
         }
     }
 
+    if (showCalendarDutyPicker) {
+        AlertDialog(
+            onDismissRequest = { showCalendarDutyPicker = false },
+            title = { Text("Wybierz zapisane służby") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(calendarDutyList, key = { it.id }) { duty ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = duty.id in calendarSelected,
+                                enabled = !calendarBusy,
+                                onCheckedChange = { viewModel.toggleCalendarDuty(duty.id, it) }
+                            )
+                            Column {
+                                Text(duty.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), style = MaterialTheme.typography.bodySmall)
+                                Text("${duty.displayRoute} · ${duty.startTime ?: "—"}–${duty.endTime ?: "—"}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCalendarDutyPicker = false }) {
+                    Text("GOTOWE · ${calendarSelected.size}")
+                }
+            }
+        )
+    }
+
+    if (showCalendarFromPicker || showCalendarToPicker) {
+        val editingFrom = showCalendarFromPicker
+        val initialDate = if (editingFrom) calendarFrom else calendarTo
+        val dateState = rememberDatePickerState(
+            initialSelectedDateMillis = initialDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = {
+                showCalendarFromPicker = false
+                showCalendarToPicker = false
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let { millis ->
+                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.of("UTC")).toLocalDate()
+                        if (editingFrom) viewModel.setCalendarRange(selected, calendarTo)
+                        else viewModel.setCalendarRange(calendarFrom, selected)
+                    }
+                    showCalendarFromPicker = false
+                    showCalendarToPicker = false
+                }) {
+                    Text("WYBIERZ")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCalendarFromPicker = false
+                    showCalendarToPicker = false
+                }) {
+                    Text("ANULUJ")
+                }
+            }
+        ) {
+            DatePicker(state = dateState)
+        }
+    }
+
     if (showCalendarPicker) {
         AlertDialog(
             onDismissRequest = { showCalendarPicker = false },
@@ -866,7 +974,10 @@ fun SettingsScreen(
                 if (calendarChoices.isEmpty()) Text("Nie znaleziono kalendarzy z prawem zapisu.")
                 else Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                     calendarChoices.forEach { calendar ->
-                        TextButton(onClick = { viewModel.selectCalendar(calendar.id); showCalendarPicker = false }) {
+                        TextButton(onClick = {
+                            viewModel.selectCalendar(calendar.id)
+                            showCalendarPicker = false
+                        }) {
                             Text("${calendar.displayName} · ${calendar.accountName}")
                         }
                     }
@@ -880,9 +991,17 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showCalendarClearConfirmation = false },
             title = { Text("Usunąć wydarzenia RailLog?") },
-            text = { Text("Usuniemy wydarzenia RailLog z wybranego kalendarza i wyłączymy synchronizację kalendarza.") },
+            text = { Text("Usuniemy oznaczone wydarzenia RailLog z kalendarza ${selectedCalendar?.displayName ?: ""}.") },
             confirmButton = {
-                TextButton(onClick = { showCalendarClearConfirmation = false; viewModel.removeCalendarEvents() }) { Text("Usuń i wyłącz") }
+                TextButton(
+                    enabled = selectedCalendar != null && !calendarBusy,
+                    onClick = {
+                        showCalendarClearConfirmation = false
+                        viewModel.removeCalendarEvents()
+                    }
+                ) {
+                    Text("Usuń wydarzenia")
+                }
             },
             dismissButton = { TextButton(onClick = { showCalendarClearConfirmation = false }) { Text("Anuluj") } }
         )
