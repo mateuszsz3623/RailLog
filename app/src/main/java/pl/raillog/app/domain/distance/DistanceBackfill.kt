@@ -14,6 +14,7 @@ object DistanceBackfill {
         val changed = duties.mapNotNull { duty ->
             var dutyChanged = false
             val legs = duty.legs.map { leg ->
+                if (leg.isPassenger) return@map leg
                 if (leg.distanceKm != null) return@map leg
                 val distance = RouteKey.of(leg.startStation, leg.endStation)?.let(memory::get)
                     ?: return@map leg

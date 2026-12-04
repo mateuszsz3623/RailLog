@@ -20,7 +20,9 @@ sealed interface FormError {
 fun validateDutyForm(state: DutyFormState): List<FormError> {
     val errors = mutableListOf<FormError>()
     state.legs.forEachIndexed { index, leg ->
-        if (leg.distanceKm.isNotBlank() && KmFormat.parse(leg.distanceKm) == null) errors += FormError.InvalidKm(index)
+        if (!leg.isPassenger && leg.distanceKm.isNotBlank() && KmFormat.parse(leg.distanceKm) == null) {
+            errors += FormError.InvalidKm(index)
+        }
     }
     if (state.startTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(state.startTime) == null) {
         errors += FormError.InvalidTime(TimeField.START, "Wpisz poprawną godzinę, np. 06:15")
@@ -32,7 +34,7 @@ fun validateDutyForm(state: DutyFormState): List<FormError> {
     val hasBothTimes = state.startTime.isNotBlank() && state.endTime.isNotBlank()
     val hasAnyLegDetails = state.legs.any { leg ->
         leg.startStation.isNotBlank() || leg.endStation.isNotBlank() ||
-            leg.trainNumber.isNotBlank() || leg.vehicle.isNotBlank()
+            (!leg.isPassenger && (leg.trainNumber.isNotBlank() || leg.vehicle.isNotBlank()))
     }
     if (!hasBothTimes && !hasAnyLegDetails) {
         if (state.startTime.isBlank()) errors += FormError.MissingTime(TimeField.START, "Podaj godzinę rozpoczęcia albo szczegóły odcinka")

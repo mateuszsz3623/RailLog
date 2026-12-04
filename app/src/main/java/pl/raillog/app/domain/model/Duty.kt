@@ -36,11 +36,13 @@ data class Duty(
     val vehicleTypes: List<String>
         get() {
             val list = mutableListOf<String>()
-            val mainType = VehicleStringParser.extractVehicleType(vehicleSeries, vehicleNumber)
+            val hasPassengerLeg = legs.any { it.isPassenger }
+            val mainType = if (hasPassengerLeg) "—" else VehicleStringParser.extractVehicleType(vehicleSeries, vehicleNumber)
             if (mainType.isNotBlank() && mainType != "—") {
                 list.add(mainType)
             }
             legs.forEach { leg ->
+                if (leg.isPassenger) return@forEach
                 val legType = leg.vehicleType
                 if (legType.isNotBlank() && legType != "—" && !list.contains(legType)) {
                     list.add(legType)
@@ -63,11 +65,12 @@ data class Duty(
     val allVehicles: List<String>
         get() {
             val list = mutableListOf<String>()
-            val main = VehicleStringParser.format(vehicleSeries, vehicleNumber)
+            val main = if (legs.any { it.isPassenger }) "—" else VehicleStringParser.format(vehicleSeries, vehicleNumber)
             if (main != "—" && main.isNotBlank()) {
                 list.add(main)
             }
             legs.forEach { leg ->
+                if (leg.isPassenger) return@forEach
                 val v = leg.displayVehicle
                 if (v != "—" && v.isNotBlank() && !list.contains(v)) {
                     list.add(v)
@@ -102,9 +105,34 @@ data class Duty(
             return if (stations.isEmpty()) "—" else stations.joinToString(" → ")
         }
 
+    val displayRouteWithPassengers: String
+        get() {
+            if (legs.isEmpty()) return "—"
+            if (legs.none { it.isPassenger }) return displayRoute
+            val stations = mutableListOf<String>()
+            var lastStation = ""
+            legs.forEach { leg ->
+                val start = leg.startStation.trim()
+                val end = leg.endStation.trim()
+                if (start.isNotEmpty() && start != lastStation) {
+                    stations += start
+                    lastStation = start
+                }
+                if (end.isNotEmpty() && end != lastStation) {
+                    stations += if (leg.isPassenger) "$end (PAS)" else end
+                    lastStation = end
+                } else if (end.isNotEmpty() && leg.isPassenger && stations.isNotEmpty()) {
+                    stations[stations.lastIndex] = "$end (PAS)"
+                } else if (leg.isPassenger && start.isNotEmpty() && stations.isNotEmpty()) {
+                    stations[stations.lastIndex] = "$start (PAS)"
+                }
+            }
+            return if (stations.isEmpty()) "—" else stations.joinToString(" → ")
+        }
+
     val displayTrains: String
         get() {
-            val trains = legs.map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
+            val trains = legs.filterNot { it.isPassenger }.map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
             return if (trains.isEmpty()) "—" else trains.joinToString(", ")
         }
 
@@ -153,8 +181,10 @@ fun DutyEntity.toDomain(): Duty {
     val domainLegs = rawLegs.map { leg ->
         val (legSeries, legNumber) = VehicleStringParser.normalizeSeriesAndNumber(leg.vehicleSeries, leg.vehicleNumber)
         leg.copy(
-            vehicleSeries = legSeries.ifEmpty { null },
-            vehicleNumber = legNumber.ifEmpty { null }
+            trainNumber = if (leg.isPassenger) "" else leg.trainNumber,
+            vehicleSeries = if (leg.isPassenger) null else legSeries.ifEmpty { null },
+            vehicleNumber = if (leg.isPassenger) null else legNumber.ifEmpty { null },
+            distanceKm = if (leg.isPassenger) null else leg.distanceKm
         )
     }
 
@@ -182,8 +212,10 @@ fun Duty.toEntity(): DutyEntity {
     val normalizedLegs = legs.map { leg ->
         val (legSeries, legNumber) = VehicleStringParser.normalizeSeriesAndNumber(leg.vehicleSeries, leg.vehicleNumber)
         leg.copy(
-            vehicleSeries = legSeries.ifEmpty { null },
-            vehicleNumber = legNumber.ifEmpty { null }
+            trainNumber = if (leg.isPassenger) "" else leg.trainNumber,
+            vehicleSeries = if (leg.isPassenger) null else legSeries.ifEmpty { null },
+            vehicleNumber = if (leg.isPassenger) null else legNumber.ifEmpty { null },
+            distanceKm = if (leg.isPassenger) null else leg.distanceKm
         )
     }
 
@@ -198,12 +230,22 @@ fun Duty.toEntity(): DutyEntity {
             fallbackRoute.add(leg.endStation.trim())
         }
     }
-    val fallbackTrains = normalizedLegs.map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
+    val fallbackTrains = normalizedLegs.filterNot { it.isPassenger }
+        .map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
 
     val calculatedMins = DutyTimeCalculator.calculateDurationMinutes(startTime, endTime) ?: dutyDurationMinutes
 
-    val finalSeries = normSeries.ifEmpty { normalizedLegs.firstOrNull { !it.vehicleSeries.isNullOrBlank() }?.vehicleSeries }
-    val finalNumber = normNumber.ifEmpty { normalizedLegs.firstOrNull { !it.vehicleNumber.isNullOrBlank() }?.vehicleNumber }
+    val hasPassengerLeg = normalizedLegs.any { it.isPassenger }
+    val finalSeries = if (hasPassengerLeg) {
+        normalizedLegs.firstOrNull { !it.isPassenger && !it.vehicleSeries.isNullOrBlank() }?.vehicleSeries
+    } else {
+        normSeries.ifEmpty { normalizedLegs.firstOrNull { !it.vehicleSeries.isNullOrBlank() }?.vehicleSeries }
+    }
+    val finalNumber = if (hasPassengerLeg) {
+        normalizedLegs.firstOrNull { !it.isPassenger && !it.vehicleNumber.isNullOrBlank() }?.vehicleNumber
+    } else {
+        normNumber.ifEmpty { normalizedLegs.firstOrNull { !it.vehicleNumber.isNullOrBlank() }?.vehicleNumber }
+    }
 
     return DutyEntity(
         id = id,

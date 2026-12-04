@@ -268,7 +268,7 @@ fun CalendarScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = listOfNotNull(duty.displayDutyCode, duty.displayRoute).joinToString(" · "),
+                                        text = listOfNotNull(duty.displayDutyCode, duty.displayRouteWithPassengers).joinToString(" · "),
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)

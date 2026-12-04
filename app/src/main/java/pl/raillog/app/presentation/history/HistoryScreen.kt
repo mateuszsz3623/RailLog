@@ -795,7 +795,7 @@ private fun StationKnowledgeCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${duty.date} • ${duty.displayDutyCode?.let { "$it • " }.orEmpty()}${duty.displayRoute}",
+                                        text = "${duty.date} • ${duty.displayDutyCode?.let { "$it • " }.orEmpty()}${duty.displayRouteWithPassengers}",
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -928,7 +928,7 @@ private fun VehicleKnowledgeCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${duty.date} • ${duty.displayDutyCode?.let { "$it • " }.orEmpty()}${duty.displayRoute}",
+                                        text = "${duty.date} • ${duty.displayDutyCode?.let { "$it • " }.orEmpty()}${duty.displayRouteWithPassengers}",
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -1057,7 +1057,7 @@ private fun HistoryDutyItem(
                             )
                         }
                         Text(
-                            text = duty.displayRoute,
+                            text = duty.displayRouteWithPassengers,
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )

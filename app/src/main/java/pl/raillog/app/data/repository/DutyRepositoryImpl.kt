@@ -296,7 +296,9 @@ class DutyRepositoryImpl(
                 .take(5)
 
             val topRoutes = routeGroups.map { (route, routeDuties) ->
-                RouteStatItem(route = route, count = routeDuties.size, kilometers = DistanceTotals.total(routeDuties).kilometers)
+                val passengerDutyCount = routeDuties.count { duty -> duty.legs.any { it.isPassenger } }
+                val routeLabel = if (passengerDutyCount > 0) "$route · PAS: $passengerDutyCount" else route
+                RouteStatItem(route = routeLabel, count = routeDuties.size, kilometers = DistanceTotals.total(routeDuties).kilometers)
             }
 
             // Monthly history for trend view

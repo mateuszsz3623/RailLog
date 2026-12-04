@@ -44,7 +44,8 @@ data class LegFormState(
     val vehicle: String = "",
     val distanceKm: String = "",
     val distanceFromMemory: Boolean = false,
-    val distanceEdited: Boolean = false
+    val distanceEdited: Boolean = false,
+    val isPassenger: Boolean = false
 )
 
 @Serializable
@@ -262,7 +263,7 @@ class DutyFormViewModel(
                 duty.legs.map { leg ->
                     val legVehicle = if (!leg.vehicleSeries.isNullOrBlank() || !leg.vehicleNumber.isNullOrBlank()) {
                         leg.displayVehicle
-                    } else if (duty.legs.size == 1 && (!duty.vehicleSeries.isNullOrBlank() || !duty.vehicleNumber.isNullOrBlank())) {
+                    } else if (!leg.isPassenger && duty.legs.size == 1 && (!duty.vehicleSeries.isNullOrBlank() || !duty.vehicleNumber.isNullOrBlank())) {
                         VehicleStringParser.format(duty.vehicleSeries, duty.vehicleNumber)
                     } else {
                         ""
@@ -330,7 +331,7 @@ class DutyFormViewModel(
             // Sensible ergonomics: next leg starts at previous end station, optionally keeps vehicle
             val newLeg = LegFormState(
                 startStation = prevEnd,
-                vehicle = prevLeg?.vehicle?.trim() ?: ""
+                vehicle = prevLeg?.takeUnless { it.isPassenger }?.vehicle?.trim() ?: ""
             )
             current.copy(legs = current.legs + newLeg)
         }
@@ -342,7 +343,7 @@ class DutyFormViewModel(
             if (index in updated.indices) {
                 val old = updated[index]
                 val stationsChanged = old.startStation != leg.startStation || old.endStation != leg.endStation
-                updated[index] = if (stationsChanged && distanceEnabled.value && !old.distanceEdited && (old.distanceFromMemory || old.distanceKm.isBlank())) {
+                updated[index] = if (!leg.isPassenger && stationsChanged && distanceEnabled.value && !old.distanceEdited && (old.distanceFromMemory || old.distanceKm.isBlank())) {
                     val km = RouteKey.of(leg.startStation, leg.endStation)?.let(routeDistances.value::get)
                     leg.copy(
                         distanceKm = km?.toString()?.replace('.', ',') ?: "",
@@ -364,7 +365,7 @@ class DutyFormViewModel(
     }
 
     fun totalDistanceKm(state: DutyFormState = _uiState.value): Double =
-        state.legs.sumOf { KmFormat.parse(it.distanceKm) ?: 0.0 }
+        state.legs.filterNot { it.isPassenger }.sumOf { KmFormat.parse(it.distanceKm) ?: 0.0 }
 
     fun removeLeg(index: Int) {
         _uiState.update { current ->
@@ -461,9 +462,10 @@ class DutyFormViewModel(
         normalizeTimes()
         _uiState.update { it.copy(hasAttemptedSave = true) }
         val current = _uiState.value
-        val validationErrors = validateDutyForm(
-            if (distanceEnabled.value) current else current.copy(legs = current.legs.map { it.copy(distanceKm = "") })
-        )
+        val validationState = current.copy(legs = current.legs.map { leg ->
+            if (leg.isPassenger || !distanceEnabled.value) leg.copy(distanceKm = "") else leg
+        })
+        val validationErrors = validateDutyForm(validationState)
         if (validationErrors.isNotEmpty()) {
             viewModelScope.launch { _errorEvent.emit(validationErrors.first().message) }
             return
@@ -474,26 +476,20 @@ class DutyFormViewModel(
         viewModelScope.launch {
             try {
                 val domainLegs = current.legs
-                    .filter { it.startStation.isNotBlank() || it.endStation.isNotBlank() || it.trainNumber.isNotBlank() || it.vehicle.isNotBlank() || KmFormat.parse(it.distanceKm) != null }
-                    .map { leg ->
-                        val (vSeries, vNumber) = VehicleStringParser.normalizeSeriesAndNumber(leg.vehicle, null)
-                        DutyLeg(
-                            startStation = leg.startStation.trim(),
-                            endStation = leg.endStation.trim(),
-                            trainNumber = leg.trainNumber.trim().uppercase(),
-                            vehicleSeries = vSeries.ifBlank { null },
-                            vehicleNumber = vNumber.ifBlank { null },
-                            distanceKm = distanceForPersistence(leg, distanceEnabled.value)
-                        )
+                    .filter { leg ->
+                        if (leg.isPassenger) leg.startStation.isNotBlank() || leg.endStation.isNotBlank()
+                        else leg.startStation.isNotBlank() || leg.endStation.isNotBlank() || leg.trainNumber.isNotBlank() ||
+                            leg.vehicle.isNotBlank() || KmFormat.parse(leg.distanceKm) != null
                     }
+                    .map { it.toDutyLeg(distanceEnabled.value) }
 
                 // Derive entity-level fallback vehicle series/number from the first leg with vehicle,
                 // or retain existing legacy series/number so historical integrity is maintained
-                val firstLegWithVehicle = domainLegs.firstOrNull { !it.vehicleSeries.isNullOrBlank() }
-                val finalSeries = firstLegWithVehicle?.vehicleSeries
-                    ?: current.legacyVehicleSeries?.ifBlank { null }
-                val finalNumber = firstLegWithVehicle?.vehicleNumber
-                    ?: current.legacyVehicleNumber?.ifBlank { null }
+                val (finalSeries, finalNumber) = dutyVehicleFallback(
+                    domainLegs,
+                    current.legacyVehicleSeries,
+                    current.legacyVehicleNumber
+                )
 
                 val now = System.currentTimeMillis()
                 val duty = Duty(
@@ -554,7 +550,34 @@ class DutyFormViewModel(
 }
 
 internal fun distanceForPersistence(leg: LegFormState, distanceEnabled: Boolean): Double? =
-    if (!distanceEnabled && leg.distanceFromMemory) null else KmFormat.parse(leg.distanceKm)
+    if (leg.isPassenger || (!distanceEnabled && leg.distanceFromMemory)) null else KmFormat.parse(leg.distanceKm)
+
+internal fun dutyVehicleFallback(
+    legs: List<DutyLeg>,
+    legacySeries: String?,
+    legacyNumber: String?
+): Pair<String?, String?> {
+    val firstLegWithVehicle = legs.firstOrNull { !it.isPassenger && !it.vehicleSeries.isNullOrBlank() }
+    if (legs.any { it.isPassenger }) {
+        return firstLegWithVehicle?.vehicleSeries to firstLegWithVehicle?.vehicleNumber
+    }
+    return (firstLegWithVehicle?.vehicleSeries ?: legacySeries?.ifBlank { null }) to
+        (firstLegWithVehicle?.vehicleNumber ?: legacyNumber?.ifBlank { null })
+}
+
+internal fun LegFormState.toDutyLeg(distanceEnabled: Boolean): DutyLeg {
+    val (series, number) = if (isPassenger) null to null
+    else VehicleStringParser.normalizeSeriesAndNumber(vehicle, null)
+    return DutyLeg(
+        startStation = startStation.trim(),
+        endStation = endStation.trim(),
+        trainNumber = if (isPassenger) "" else trainNumber.trim().uppercase(),
+        vehicleSeries = series?.ifBlank { null },
+        vehicleNumber = number?.ifBlank { null },
+        distanceKm = distanceForPersistence(this, distanceEnabled),
+        isPassenger = isPassenger
+    )
+}
 
 internal fun suggestRouteDistances(
     state: DutyFormState,
@@ -563,7 +586,7 @@ internal fun suggestRouteDistances(
 ): DutyFormState {
     if (!enabled) return state
     val legs = state.legs.map { leg ->
-        if (leg.distanceKm.isNotBlank() || leg.distanceEdited) leg
+        if (leg.isPassenger || leg.distanceKm.isNotBlank() || leg.distanceEdited) leg
         else RouteKey.of(leg.startStation, leg.endStation)?.let(memory::get)?.let { km ->
             leg.copy(distanceKm = km.toString().replace('.', ','), distanceFromMemory = true)
         } ?: leg
@@ -572,7 +595,14 @@ internal fun suggestRouteDistances(
 }
 
 
-private fun DutyLeg.toLegFormState(): LegFormState {
-    val vehicle = if (!vehicleSeries.isNullOrBlank() || !vehicleNumber.isNullOrBlank()) displayVehicle else ""
-    return LegFormState(startStation, endStation, trainNumber, vehicle, distanceKm?.toString()?.replace('.', ',') ?: "")
+internal fun DutyLeg.toLegFormState(): LegFormState {
+    val vehicle = if (!isPassenger && (!vehicleSeries.isNullOrBlank() || !vehicleNumber.isNullOrBlank())) displayVehicle else ""
+    return LegFormState(
+        startStation = startStation,
+        endStation = endStation,
+        trainNumber = if (isPassenger) "" else trainNumber,
+        vehicle = vehicle,
+        distanceKm = if (isPassenger) "" else distanceKm?.toString()?.replace('.', ',') ?: "",
+        isPassenger = isPassenger
+    )
 }

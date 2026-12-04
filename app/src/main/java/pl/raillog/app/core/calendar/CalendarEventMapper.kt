@@ -18,10 +18,10 @@ object CalendarEventMapper {
     private val zone = ZoneId.of("Europe/Warsaw")
 
     fun fromDuty(duty: Duty): RailCalendarEvent {
-        val route = duty.displayRoute.takeIf { it != "—" }
+        val route = duty.displayRouteWithPassengers.takeIf { it != "—" }
         val title = listOfNotNull(duty.displayDutyCode ?: "Służba", route).joinToString(" · ")
         val description = buildString {
-            duty.legs.map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
+            duty.legs.filterNot { it.isPassenger }.map { it.trainNumber.trim() }.filter { it.isNotEmpty() }.distinct()
                 .takeIf { it.isNotEmpty() }?.let { append("Pociągi: ${it.joinToString(", ")}\n") }
             duty.allVehicles.takeIf { it.isNotEmpty() }?.let { append("Pojazdy: ${it.joinToString(", ")}\n") }
             append("#raillog\n#raillog-duty-${duty.id}")

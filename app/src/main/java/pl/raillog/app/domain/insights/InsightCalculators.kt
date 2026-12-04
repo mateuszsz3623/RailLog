@@ -21,13 +21,16 @@ private fun Duty.hasKnownDuration(): Boolean =
     calculatedDurationMinutes != null || dutyDurationMinutes > 0
 
 private fun vehicleInstances(duty: Duty): List<Pair<String, String>> = buildList {
-    val mainVehicle = VehicleStringParser.normalizeSeriesAndNumber(
-        duty.vehicleSeries,
-        duty.vehicleNumber
-    )
-    addVehicle(mainVehicle.first, mainVehicle.second)
+    if (duty.legs.none { it.isPassenger }) {
+        val mainVehicle = VehicleStringParser.normalizeSeriesAndNumber(
+            duty.vehicleSeries,
+            duty.vehicleNumber
+        )
+        addVehicle(mainVehicle.first, mainVehicle.second)
+    }
 
     duty.legs.forEach { leg ->
+        if (leg.isPassenger) return@forEach
         val legVehicle = VehicleStringParser.normalizeSeriesAndNumber(
             leg.vehicleSeries,
             leg.vehicleNumber
@@ -101,7 +104,7 @@ object YearInReviewCalculator {
         }
 
         val distanceTotal = DistanceTotals.forYear(yearDuties, year)
-        val hasRecordedDistance = yearDuties.any { duty -> duty.legs.any { it.distanceKm != null } }
+        val hasRecordedDistance = yearDuties.any { duty -> duty.legs.any { !it.isPassenger && it.distanceKm != null } }
         val knownDurations = yearDuties.filter { it.hasKnownDuration() }
         val earliestStart = yearDuties
             .mapNotNull { duty ->
@@ -113,7 +116,7 @@ object YearInReviewCalculator {
         val longestLeg = yearDuties
             .flatMap { it.legs }
             .filter { leg ->
-                leg.distanceKm != null && leg.startStation.isNotBlank() && leg.endStation.isNotBlank()
+                !leg.isPassenger && leg.distanceKm != null && leg.startStation.isNotBlank() && leg.endStation.isNotBlank()
             }
             .sortedWith(
                 compareByDescending<DutyLeg> { it.distanceKm }
@@ -157,7 +160,13 @@ object YearInReviewCalculator {
                         .thenBy { it.key }
                 )
                 .firstOrNull()
-                ?.key,
+                ?.key
+                ?.let { route ->
+                    val passengerCount = yearDuties.count { duty ->
+                        duty.displayRoute == route && duty.legs.any { it.isPassenger }
+                    }
+                    if (passengerCount > 0) "$route · PAS: $passengerCount" else route
+                },
             busiestMonth = monthWorkMinutes.entries
                 .sortedWith(
                     compareByDescending<Map.Entry<YearMonth, Int>> { it.value }

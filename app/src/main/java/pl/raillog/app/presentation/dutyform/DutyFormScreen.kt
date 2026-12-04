@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -79,6 +80,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import pl.raillog.app.core.designsystem.PantographAmber
@@ -776,6 +780,17 @@ private fun LegInputCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(text = "ODCINEK ${index + 1}", color = MaterialTheme.colorScheme.primary)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = leg.isPassenger,
+                        onCheckedChange = { onUpdate(leg.copy(isPassenger = it)) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Pasażer"
+                            stateDescription = if (leg.isPassenger) "Pasażer" else "Zwykły odcinek"
+                        }
+                    )
+                    Text("Pasażer", style = MaterialTheme.typography.labelMedium)
+                }
                 if (canDelete) {
                     IconButton(
                         onClick = onDelete
@@ -827,8 +842,8 @@ private fun LegInputCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Train Number and Vehicle on this leg
-            Row(
+            // PAS keeps its route but does not collect train, vehicle or distance details.
+            if (!leg.isPassenger) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -859,7 +874,7 @@ private fun LegInputCard(
             }
 
             // Quick suggestion chips for vehicle on this leg
-            if (frequentSeries.isNotEmpty() || recentVehicles.isNotEmpty()) {
+            if (!leg.isPassenger && (frequentSeries.isNotEmpty() || recentVehicles.isNotEmpty())) {
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -889,7 +904,7 @@ private fun LegInputCard(
                 }
             }
 
-            if (distanceEnabled) {
+            if (distanceEnabled && !leg.isPassenger) {
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = leg.distanceKm,

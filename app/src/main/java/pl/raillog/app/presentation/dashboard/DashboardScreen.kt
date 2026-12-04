@@ -1,6 +1,7 @@
 package pl.raillog.app.presentation.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +47,6 @@ import pl.raillog.app.core.designsystem.component.HeroCard
 import pl.raillog.app.core.designsystem.component.CockpitNumber
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.QuickChip
-import pl.raillog.app.core.designsystem.component.RailLogAppIcon
 import pl.raillog.app.core.designsystem.component.RailLogHeroButton
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
@@ -56,6 +59,7 @@ import pl.raillog.app.core.designsystem.component.charts.RingGauge
 import pl.raillog.app.core.designsystem.component.charts.Sparkline
 import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.R
 import pl.raillog.app.domain.model.PlannedDuty
 import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.presentation.yearreview.yearReviewBannerYear
@@ -222,7 +226,15 @@ private fun TodayBentoCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RailLogAppIcon(modifier = Modifier.size(48.dp))
+            Box(modifier = Modifier.size(48.dp).clipToBounds()) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = "Zielony semafor RailLog",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(scaleX = 1.4f, scaleY = 1.4f)
+                )
+            }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text("DZIŚ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -431,7 +443,7 @@ private fun LatestDutyCard(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = duty.displayRoute,
+                        text = duty.displayRouteWithPassengers,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )

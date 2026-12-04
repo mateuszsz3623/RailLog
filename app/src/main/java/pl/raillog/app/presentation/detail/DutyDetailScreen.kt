@@ -120,7 +120,7 @@ fun DutyDetailScreen(
                             val text = buildString {
                                 appendLine("Data: ${currentDuty.date}")
                                 appendLine("Godziny: ${currentDuty.startTime.orEmpty()} — ${currentDuty.endTime.orEmpty()}")
-                                appendLine("Trasa: ${currentDuty.displayRoute}")
+                                appendLine("Trasa: ${currentDuty.displayRouteWithPassengers}")
                                 appendLine("Pociągi: ${currentDuty.displayTrains}")
                                 append("Pojazdy: ${currentDuty.displayAllVehicles}")
                                 if (distanceEnabled && detailState.distance.kilometers > 0) append("\nKilometry: ${KmFormat.format(detailState.distance.kilometers)}")
@@ -326,7 +326,7 @@ fun DutyDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(d.displayRoute, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(d.displayRouteWithPassengers, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (distanceEnabled && detailState.distance.kilometers > 0) {
                                         Text("Razem: ${KmFormat.format(detailState.distance.kilometers)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
@@ -348,7 +348,9 @@ fun DutyDetailScreen(
                                             leg = leg,
                                             fallbackVehicle = d.displayVehicle,
                                             isLast = index == d.legs.size - 1,
-                                            distanceText = if (distanceEnabled) d.legs[index].distanceKm?.let(KmFormat::format) else null
+                                            distanceText = if (distanceEnabled && !d.legs[index].isPassenger) {
+                                                d.legs[index].distanceKm?.let(KmFormat::format)
+                                            } else null
                                         )
                                     }
                                 }
@@ -530,6 +532,9 @@ private fun LegTimelineItem(
                     text = "ODCINEK ${index + 1}",
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (leg.isPassenger) {
+                    StatusBadge(text = "PAS", color = MaterialTheme.colorScheme.secondary)
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -545,7 +550,8 @@ private fun LegTimelineItem(
             }
 
             // Locomotive assigned to this specific leg
-            val legVehicle = if (leg.displayVehicle != "—") leg.displayVehicle else fallbackVehicle
+            val legVehicle = if (leg.isPassenger) "—"
+                else if (leg.displayVehicle != "—") leg.displayVehicle else fallbackVehicle
             if (legVehicle != "—") {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

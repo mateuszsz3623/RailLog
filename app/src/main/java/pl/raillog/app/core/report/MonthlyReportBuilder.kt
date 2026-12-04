@@ -52,9 +52,11 @@ object MonthlyReportBuilder {
                 endTime = duty.endTime?.takeIf(String::isNotBlank) ?: "-",
                 workedMinutes = (duty.calculatedDurationMinutes ?: duty.dutyDurationMinutes).coerceAtLeast(0),
                 overtimeMinutes = duty.overtimeMinutes.coerceAtLeast(0),
-                route = duty.displayRoute.takeUnless { it == "—" } ?: "-",
+                route = duty.displayRouteWithPassengers.takeUnless { it == "—" } ?: "-",
                 trains = duty.displayTrains.takeUnless { it == "—" } ?: "-",
-                kilometers = if (distanceEnabled) DistanceTotals.forDuty(duty).kilometers.takeIf { duty.legs.any { leg -> leg.distanceKm != null } } else null
+                kilometers = if (distanceEnabled) DistanceTotals.forDuty(duty).kilometers.takeIf {
+                    duty.legs.any { leg -> !leg.isPassenger && leg.distanceKm != null }
+                } else null
             )
         }
         val pages = if (rows.isEmpty()) listOf(emptyList()) else rows.chunked(ROWS_PER_PAGE)

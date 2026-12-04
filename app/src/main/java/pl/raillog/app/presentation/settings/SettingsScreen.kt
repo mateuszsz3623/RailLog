@@ -915,7 +915,7 @@ fun SettingsScreen(
                             )
                             Column {
                                 Text(duty.date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), style = MaterialTheme.typography.bodySmall)
-                                Text("${duty.displayRoute} · ${duty.startTime ?: "—"}–${duty.endTime ?: "—"}", style = MaterialTheme.typography.bodyMedium)
+                                Text("${duty.displayRouteWithPassengers} · ${duty.startTime ?: "—"}–${duty.endTime ?: "—"}", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }

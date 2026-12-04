@@ -7,6 +7,7 @@ object RouteDistanceMemory {
         val memory = linkedMapOf<String, Double>()
         duties.sortedWith(compareBy<Duty> { it.date }.thenBy { it.updatedAt }).forEach { duty ->
             duty.legs.forEach legLoop@{ leg ->
+                if (leg.isPassenger) return@legLoop
                 val distance = leg.distanceKm ?: return@legLoop
                 val key = RouteKey.of(leg.startStation, leg.endStation) ?: return@legLoop
                 memory[key] = distance
