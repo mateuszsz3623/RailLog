@@ -1,6 +1,5 @@
 package pl.raillog.app.presentation.dutyform
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -10,6 +9,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,10 +37,15 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,11 +53,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
@@ -65,13 +75,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import pl.raillog.app.core.designsystem.PantographAmber
+import pl.raillog.app.domain.distance.KmFormat
 import pl.raillog.app.core.util.DutyTimeCalculator
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.QuickChip
@@ -83,9 +98,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DutyFormScreen(
     viewModel: DutyFormViewModel,
@@ -93,16 +109,35 @@ fun DutyFormScreen(
     onSaveSuccess: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val largeText = LocalDensity.current.fontScale >= 1.2f
     val isDirty by viewModel.isDirty.collectAsState()
-    val context = LocalContext.current
     val frequentSeries by viewModel.frequentSeries.collectAsState()
     val recentVehicles by viewModel.recentVehicles.collectAsState()
     val recentRoutes by viewModel.recentRoutes.collectAsState()
+    val latestDuty by viewModel.latestDuty.collectAsState()
+    val distanceEnabled by viewModel.distanceEnabled.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var startFocused by remember { mutableStateOf(false) }
+    var endFocused by remember { mutableStateOf(false) }
+    val formErrors = if (state.hasAttemptedSave) validateDutyForm(state) else emptyList()
+    val startError = formErrors.firstOrNull {
+        (it is FormError.InvalidTime && it.field == TimeField.START) ||
+            (it is FormError.MissingTime && it.field == TimeField.START)
+    }?.message ?: if (!startFocused && state.startTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(state.startTime) == null) {
+        "Wpisz poprawną godzinę, np. 06:15"
+    } else null
+    val endError = formErrors.firstOrNull {
+        (it is FormError.InvalidTime && it.field == TimeField.END) ||
+            (it is FormError.MissingTime && it.field == TimeField.END)
+    }?.message ?: if (!endFocused && state.endTime.isNotBlank() && DutyTimeCalculator.normalizeTimeInput(state.endTime) == null) {
+        "Wpisz poprawną godzinę, np. 06:15"
+    } else null
+    val legsError = formErrors.firstOrNull { it == FormError.MissingServiceDetails }?.message
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
-    var startFocused by remember { mutableStateOf(false) }
-    var endFocused by remember { mutableStateOf(false) }
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
     var notesExpanded by remember { mutableStateOf(state.notes.isNotBlank() || state.additionalNotes.isNotBlank()) }
 
     LaunchedEffect(Unit) {
@@ -113,7 +148,7 @@ fun DutyFormScreen(
 
     LaunchedEffect(Unit) {
         viewModel.errorEvent.collect { message ->
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -146,10 +181,52 @@ fun DutyFormScreen(
         )
     }
 
+    if (showStartTimePicker) {
+        val parsed = DutyTimeCalculator.normalizeTimeInput(state.startTime)?.split(":")
+        val picker = rememberTimePickerState(
+            initialHour = parsed?.getOrNull(0)?.toIntOrNull() ?: 6,
+            initialMinute = parsed?.getOrNull(1)?.toIntOrNull() ?: 0,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showStartTimePicker = false },
+            title = { Text("Godzina rozpoczęcia") },
+            text = { TimePicker(state = picker) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onStartTimeChanged(DutyTimeCalculator.formatTime(picker.hour, picker.minute))
+                    showStartTimePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showStartTimePicker = false }) { Text("Anuluj") } }
+        )
+    }
+    if (showEndTimePicker) {
+        val parsed = DutyTimeCalculator.normalizeTimeInput(state.endTime)?.split(":")
+        val picker = rememberTimePickerState(
+            initialHour = parsed?.getOrNull(0)?.toIntOrNull() ?: 14,
+            initialMinute = parsed?.getOrNull(1)?.toIntOrNull() ?: 0,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showEndTimePicker = false },
+            title = { Text("Godzina zakończenia") },
+            text = { TimePicker(state = picker) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onEndTimeChanged(DutyTimeCalculator.formatTime(picker.hour, picker.minute))
+                    showEndTimePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showEndTimePicker = false }) { Text("Anuluj") } }
+        )
+    }
+
     val polishDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl"))
     val formattedDate = state.date.format(polishDateFormatter).replaceFirstChar { it.uppercase() }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -192,6 +269,7 @@ fun DutyFormScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("duty-form-list")
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -274,6 +352,10 @@ fun DutyFormScreen(
                     }
                 }
 
+                if (!latestDuty?.legs.isNullOrEmpty()) {
+                    QuickChip(text = "Jak ostatnio", onClick = viewModel::copyLastDutyLegs)
+                }
+
                 // Quick route chips for first leg if blank
                 if (recentRoutes.isNotEmpty() && state.legs.size == 1 && state.legs[0].startStation.isBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -296,17 +378,34 @@ fun DutyFormScreen(
                             canDelete = state.legs.size > 1,
                             frequentSeries = frequentSeries,
                             recentVehicles = recentVehicles,
+                            stationSuggestions = viewModel::getStationSuggestions,
                             onUpdate = { updated -> viewModel.updateLeg(index, updated) },
                             onDelete = { viewModel.removeLeg(index) },
-                            onSwap = { viewModel.swapLegStations(index) }
+                            onSwap = { viewModel.swapLegStations(index) },
+                            distanceEnabled = distanceEnabled,
+                            largeText = largeText,
+                            distanceError = formErrors.filterIsInstance<FormError.InvalidKm>().firstOrNull { it.legIndex == index }?.message,
+                            onDistanceChange = { viewModel.onDistanceChanged(index, it) }
                         )
                     }
+                }
+                if (distanceEnabled) {
+                    Text(
+                        text = "Razem: ${KmFormat.format(viewModel.totalDistanceKm()).removeSuffix(" km")} km",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                }
+
+                legsError?.let { message ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
                 RailLogSecondaryButton(
-                    text = "+ DODAJ KOLEJNY ODCINEK",
+                    text = "DODAJ KOLEJNY ODCINEK",
                     onClick = viewModel::addLeg,
                     icon = Icons.Default.Add,
                     contentColor = MaterialTheme.colorScheme.primary,
@@ -317,41 +416,49 @@ fun DutyFormScreen(
             // Section 3: SHIFT TIMES (GODZINY SŁUŻBY)
             item {
                 FormSectionHeader(title = "GODZINY SŁUŻBY (OPCJONALNIE)")
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    maxItemsInEachRow = if (largeText) 1 else 2,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val startError = !startFocused && state.startTime.isNotBlank() &&
-                        DutyTimeCalculator.normalizeTimeInput(state.startTime) == null
                     OutlinedTextField(
                         value = state.startTime,
                         onValueChange = viewModel::onStartTimeChanged,
                         label = { Text("Rozpoczęcie (np. 22:00)") },
-                        modifier = Modifier.weight(1f).onFocusChanged {
+                        modifier = (if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)).onFocusChanged {
                             if (startFocused && !it.isFocused) viewModel.normalizeTimes()
                             startFocused = it.isFocused
                         },
                         singleLine = true,
                         placeholder = { Text("06:00") },
-                        isError = startError,
-                        supportingText = if (startError) ({ Text("Wpisz godzinę, np. 06:15") }) else null,
+                        isError = startError != null,
+                        supportingText = startError?.let { message -> ({ Text(message) }) },
+                        trailingIcon = {
+                            IconButton(onClick = { showStartTimePicker = true }) {
+                                Icon(Icons.Default.AccessTime, contentDescription = "Wybierz godzinę rozpoczęcia")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         colors = customTextFieldColors()
                     )
-                    val endError = !endFocused && state.endTime.isNotBlank() &&
-                        DutyTimeCalculator.normalizeTimeInput(state.endTime) == null
                     OutlinedTextField(
                         value = state.endTime,
                         onValueChange = viewModel::onEndTimeChanged,
                         label = { Text("Zakończenie (np. 06:15)") },
-                        modifier = Modifier.weight(1f).onFocusChanged {
+                        modifier = (if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)).onFocusChanged {
                             if (endFocused && !it.isFocused) viewModel.normalizeTimes()
                             endFocused = it.isFocused
                         },
                         singleLine = true,
                         placeholder = { Text("14:30") },
-                        isError = endError,
-                        supportingText = if (endError) ({ Text("Wpisz godzinę, np. 06:15") }) else null,
+                        isError = endError != null,
+                        supportingText = endError?.let { message -> ({ Text(message) }) },
+                        trailingIcon = {
+                            IconButton(onClick = { showEndTimePicker = true }) {
+                                Icon(Icons.Default.AccessTime, contentDescription = "Wybierz godzinę zakończenia")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         colors = customTextFieldColors()
                     )
@@ -444,19 +551,19 @@ fun DutyFormScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                Row(
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
+                                    maxItemsInEachRow = if (largeText) 1 else 2,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     // Hours
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)
                                     ) {
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(-1, 0) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Remove, contentDescription = "Mniej godzin")
                                         }
@@ -472,7 +579,6 @@ fun DutyFormScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(1, 0) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Add, contentDescription = "Więcej godzin")
                                         }
@@ -481,11 +587,10 @@ fun DutyFormScreen(
                                     // Minutes
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f)
                                     ) {
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(0, -1) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Remove, contentDescription = "Mniej minut")
                                         }
@@ -501,7 +606,6 @@ fun DutyFormScreen(
                                         )
                                         IconButton(
                                             onClick = { viewModel.adjustOvertime(0, 1) },
-                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(imageVector = Icons.Default.Add, contentDescription = "Więcej minut")
                                         }
@@ -653,9 +757,14 @@ private fun LegInputCard(
     canDelete: Boolean,
     frequentSeries: List<String>,
     recentVehicles: List<String>,
+    stationSuggestions: (String) -> Flow<List<String>>,
     onUpdate: (LegFormState) -> Unit,
     onDelete: () -> Unit,
-    onSwap: () -> Unit
+    onSwap: () -> Unit,
+    distanceEnabled: Boolean = false,
+    largeText: Boolean = false,
+    distanceError: String? = null,
+    onDistanceChange: (String) -> Unit = {}
 ) {
     TechnicalCard(
         accentColor = MaterialTheme.colorScheme.primary,
@@ -671,10 +780,20 @@ private fun LegInputCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusBadge(text = "ODCINEK ${index + 1}", color = MaterialTheme.colorScheme.primary)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = leg.isPassenger,
+                        onCheckedChange = { onUpdate(leg.copy(isPassenger = it)) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Pasażer"
+                            stateDescription = if (leg.isPassenger) "Pasażer" else "Zwykły odcinek"
+                        }
+                    )
+                    Text("Pasażer", style = MaterialTheme.typography.labelMedium)
+                }
                 if (canDelete) {
                     IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(28.dp)
+                        onClick = onDelete
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -694,24 +813,18 @@ private fun LegInputCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    OutlinedTextField(
+                    StationAutocompleteField(
                         value = leg.startStation,
-                        onValueChange = { onUpdate(leg.copy(startStation = it)) },
                         label = { Text("Stacja początkowa (Od)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                        colors = customTextFieldColors()
+                        onValueChange = { onUpdate(leg.copy(startStation = it)) },
+                        suggestionFlow = stationSuggestions
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
+                    StationAutocompleteField(
                         value = leg.endStation,
-                        onValueChange = { onUpdate(leg.copy(endStation = it)) },
                         label = { Text("Stacja końcowa (Do)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                        colors = customTextFieldColors()
+                        onValueChange = { onUpdate(leg.copy(endStation = it)) },
+                        suggestionFlow = stationSuggestions
                     )
                 }
 
@@ -729,8 +842,8 @@ private fun LegInputCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Train Number and Vehicle on this leg
-            Row(
+            // PAS keeps its route but does not collect train, vehicle or distance details.
+            if (!leg.isPassenger) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -752,40 +865,101 @@ private fun LegInputCard(
                     placeholder = { Text("np. EU160-025") },
                     modifier = Modifier.weight(1.2f),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = if (distanceEnabled) ImeAction.Next else ImeAction.Done
+                    ),
                     colors = customTextFieldColors()
                 )
             }
 
             // Quick suggestion chips for vehicle on this leg
-            if (frequentSeries.isNotEmpty() || recentVehicles.isNotEmpty()) {
+            val vehicleSuggestions = remember(recentVehicles, frequentSeries) {
+                VehicleSuggestions.combine(recentVehicles, frequentSeries)
+            }
+            if (!leg.isPassenger && vehicleSuggestions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Show recent exact vehicles if available
-                    items(recentVehicles.take(3)) { vehicle ->
+                    items(vehicleSuggestions) { suggestion ->
                         QuickChip(
-                            text = vehicle,
-                            leadingIcon = Icons.Default.Train,
-                            isSelected = leg.vehicle.equals(vehicle, ignoreCase = true),
-                            onClick = { onUpdate(leg.copy(vehicle = vehicle)) }
-                        )
-                    }
-                    // Show frequent series
-                    items(frequentSeries.take(4)) { series ->
-                        QuickChip(
-                            text = series,
-                            isSelected = leg.vehicle.startsWith(series, ignoreCase = true),
+                            text = suggestion.value,
+                            leadingIcon = if (suggestion.isFullVehicle) Icons.Default.Train else null,
+                            isSelected = VehicleSuggestions.isSelected(leg.vehicle, suggestion),
                             onClick = {
-                                val currentNumber = leg.vehicle.substringAfter("-", "").ifBlank { null }
-                                val newVeh = if (currentNumber != null) "$series-$currentNumber" else series
-                                onUpdate(leg.copy(vehicle = newVeh))
+                                onUpdate(leg.copy(vehicle = VehicleSuggestions.apply(leg.vehicle, suggestion)))
                             }
                         )
                     }
                 }
+            }
+
+            if (distanceEnabled && !leg.isPassenger) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = leg.distanceKm,
+                    onValueChange = onDistanceChange,
+                    label = { Text("Kilometry") },
+                    placeholder = { Text("np. 48,5") },
+                    suffix = { Text("km") },
+                    modifier = Modifier.fillMaxWidth(if (largeText) 1f else 0.45f),
+                    singleLine = true,
+                    isError = distanceError != null,
+                    supportingText = {
+                        when {
+                            distanceError != null -> Text(distanceError)
+                            leg.distanceFromMemory -> Text("z pamięci trasy")
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    colors = customTextFieldColors()
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StationAutocompleteField(
+    value: String,
+    label: @Composable () -> Unit,
+    onValueChange: (String) -> Unit,
+    suggestionFlow: (String) -> Flow<List<String>>
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val flow = remember(value) { suggestionFlow(value) }
+    val suggestions by flow.collectAsState(initial = emptyList())
+    ExposedDropdownMenuBox(
+        expanded = expanded && suggestions.isNotEmpty(),
+        onExpandedChange = { expanded = it }
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                onValueChange(it)
+                expanded = true
+            },
+            label = label,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            colors = customTextFieldColors()
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && suggestions.isNotEmpty(),
+            onDismissRequest = { expanded = false }
+        ) {
+            suggestions.forEach { station ->
+                DropdownMenuItem(
+                    text = { Text(station) },
+                    onClick = {
+                        onValueChange(station)
+                        expanded = false
+                    }
+                )
             }
         }
     }

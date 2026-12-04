@@ -7,12 +7,17 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.raillog.app.core.database.dao.DutyDao
+import pl.raillog.app.core.database.dao.DutyLegsUpdate
 import pl.raillog.app.core.database.entity.DutyEntity
 import pl.raillog.app.core.util.AutoBackupStore
 import pl.raillog.app.core.util.BackupManager
 import pl.raillog.app.core.util.CsvExporter
 import pl.raillog.app.core.util.VehicleStringParser
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.domain.distance.BackfillResult
+import pl.raillog.app.domain.distance.DistanceBackfill
+import pl.raillog.app.domain.distance.DistanceTotals
+import pl.raillog.app.domain.distance.RouteDistanceMemory
 import pl.raillog.app.domain.model.DutyFilter
 import pl.raillog.app.domain.model.DutyFilterType
 import pl.raillog.app.domain.model.MonthStatItem
@@ -31,6 +36,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.text.Normalizer
 import java.util.Locale
 
 class DutyRepositoryImpl(
@@ -40,6 +46,48 @@ class DutyRepositoryImpl(
 
     override fun getAllDuties(): Flow<List<Duty>> {
         return dutyDao.getAllDuties().map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun observeRouteDistanceMemory(): Flow<Map<String, Double>> =
+        getAllDuties().map(RouteDistanceMemory::build)
+
+    override suspend fun previewDistanceBackfill(): BackfillResult {
+        val duties = dutyDao.getAllDutiesSnapshot().map { it.toDomain() }
+        return DistanceBackfill.plan(duties, RouteDistanceMemory.build(duties))
+    }
+
+    override suspend fun backfillDistances(): BackfillResult {
+        val current = dutyDao.getAllDutiesSnapshot()
+        val duties = current.map { it.toDomain() }
+        val dutiesById = duties.associateBy { it.id }
+        val currentById = current.associateBy { it.id }
+        val planned = DistanceBackfill.plan(duties, RouteDistanceMemory.build(duties))
+        if (planned.duties.isEmpty()) return planned
+
+        withContext(Dispatchers.IO) {
+            autoBackupStore.save(BackupManager.createBackupJson(current))
+        }
+        val changes = planned.duties.mapNotNull { changed ->
+            val original = currentById[changed.id] ?: return@mapNotNull null
+            val newLegs = if (original.legs.isEmpty()) {
+                changed.legs
+            } else {
+                original.legs.mapIndexed { index, leg ->
+                    leg.copy(distanceKm = changed.legs[index].distanceKm)
+                }
+            }
+            DutyLegsUpdate(original.id, original.updatedAt, original.legs, newLegs)
+        }
+        val updatedIds = dutyDao.updateDuties(changes).toSet()
+        val applied = planned.duties.filter { it.id in updatedIds }
+        return BackfillResult(
+            duties = applied,
+            updatedLegCount = applied.sumOf { changed ->
+                val old = dutiesById.getValue(changed.id).legs
+                changed.legs.zip(old).count { (new, before) -> before.distanceKm == null && new.distanceKm != null }
+            },
+            updatedDutyCount = applied.size
+        )
     }
 
     override fun getFilteredDuties(filter: DutyFilter): Flow<List<Duty>> {
@@ -84,6 +132,22 @@ class DutyRepositoryImpl(
         } else {
             dutyDao.updateDuty(entity)
             entity.id
+        }
+    }
+
+    override suspend fun restoreDuty(duty: Duty): Result<Unit> {
+        if (duty.id <= 0L) return Result.failure(IllegalArgumentException("Brak identyfikatora przywracanej służby"))
+        return try {
+            val insertedId = dutyDao.insertDutyIfAbsent(duty.toEntity())
+            if (insertedId == -1L) {
+                Result.failure(IllegalStateException("Identyfikator służby jest już zajęty"))
+            } else {
+                Result.success(Unit)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
     }
 
@@ -138,7 +202,32 @@ class DutyRepositoryImpl(
         }.flowOn(Dispatchers.Default)
     }
 
-    override fun getStatistics(selectedMonth: YearMonth?): Flow<StatisticsData> {
+    override fun getStationSuggestions(prefix: String): Flow<List<String>> {
+        val normalizedPrefix = normalizeStationText(prefix)
+        return dutyDao.getAllDuties().map { entities ->
+            val seen = mutableSetOf<String>()
+            entities.asSequence()
+                .map { it.toDomain() }
+                .flatMap { it.legs.asSequence() }
+                .flatMap { sequenceOf(it.startStation, it.endStation) }
+                .map(String::trim)
+                .filter(String::isNotBlank)
+                .filter { station ->
+                    val normalized = normalizeStationText(station)
+                    normalized.startsWith(normalizedPrefix) && seen.add(normalized)
+                }
+                .take(6)
+                .toList()
+        }.flowOn(Dispatchers.Default)
+    }
+
+    private fun normalizeStationText(value: String): String {
+        val foldedPolish = value.lowercase(Locale.ROOT).replace('ł', 'l')
+        return Normalizer.normalize(foldedPolish, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+    }
+
+    override fun getStatistics(selectedMonth: YearMonth?, selectedYear: Int?): Flow<StatisticsData> {
         val polishMonthFormatter = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl"))
         val now = LocalDate.now()
 
@@ -148,18 +237,34 @@ class DutyRepositoryImpl(
             // Filter by selectedMonth if specified
             val targetDuties = if (selectedMonth != null) {
                 allDuties.filter { it.date.year == selectedMonth.year && it.date.monthValue == selectedMonth.monthValue }
+            } else if (selectedYear != null) {
+                allDuties.filter { it.date.year == selectedYear }
             } else {
                 allDuties
             }
 
             val totalDuties = targetDuties.size
             val totalOvertimeMinutes = targetDuties.sumOf { it.overtimeMinutes }
+            fun Duty.workedMinutes(): Int = calculatedDurationMinutes ?: dutyDurationMinutes.coerceAtLeast(0)
+            val totalWorkedMinutes = targetDuties.sumOf { it.workedMinutes() }
+            val knownDurationDuties = targetDuties.filter {
+                it.calculatedDurationMinutes != null || it.dutyDurationMinutes > 0
+            }
+            val averageDutyMinutes = knownDurationDuties.takeIf { it.isNotEmpty() }
+                ?.let { known -> known.sumOf { it.workedMinutes() } / known.size }
+            val weekdayDistribution = List(7) { weekdayIndex ->
+                targetDuties.count { it.date.dayOfWeek.value - 1 == weekdayIndex }
+            }
 
             val currentMonthList = allDuties.filter {
                 it.date.year == now.year && it.date.monthValue == now.monthValue
             }
             val currentMonthDuties = currentMonthList.size
             val currentMonthOvertime = currentMonthList.sumOf { it.overtimeMinutes }
+            val currentMonthWorkedMinutes = currentMonthList.sumOf { it.workedMinutes() }
+            val currentMonthDistance = DistanceTotals.total(currentMonthList)
+            val periodDistance = DistanceTotals.total(targetDuties)
+            val allDistance = DistanceTotals.total(allDuties)
 
             // Series ranking
             val seriesGroups = targetDuties.flatMap { duty ->
@@ -184,29 +289,32 @@ class DutyRepositoryImpl(
             }
 
             // Route ranking
-            val routeGroups = targetDuties.map { it.displayRoute }
-                .filter { it.isNotBlank() && it != "—" }
-                .groupingBy { it }
-                .eachCount()
+            val routeGroups = targetDuties.groupBy { it.displayRoute }
+                .filterKeys { it.isNotBlank() && it != "—" }
                 .toList()
-                .sortedByDescending { it.second }
+                .sortedByDescending { it.second.size }
                 .take(5)
 
-            val topRoutes = routeGroups.map { (route, count) ->
-                RouteStatItem(route = route, count = count)
+            val topRoutes = routeGroups.map { (route, routeDuties) ->
+                val passengerDutyCount = routeDuties.count { duty -> duty.legs.any { it.isPassenger } }
+                val routeLabel = if (passengerDutyCount > 0) "$route · PAS: $passengerDutyCount" else route
+                RouteStatItem(route = routeLabel, count = routeDuties.size, kilometers = DistanceTotals.total(routeDuties).kilometers)
             }
 
             // Monthly history for trend view
             val monthGroups = allDuties.groupBy { "${it.date.year}-${it.date.monthValue.toString().padStart(2, '0')}" }
                 .toSortedMap(compareByDescending { it })
-
             val monthlyHistory = monthGroups.map { (yearMonth, monthDuties) ->
-                val sampleDate = monthDuties.first().date
+                val month = YearMonth.parse(yearMonth)
+                val monthDistance = DistanceTotals.total(monthDuties)
                 MonthStatItem(
                     yearMonth = yearMonth,
-                    displayMonth = sampleDate.format(polishMonthFormatter).replaceFirstChar { it.uppercase() },
+                    displayMonth = month.atDay(1).format(polishMonthFormatter).replaceFirstChar { it.uppercase() },
                     dutiesCount = monthDuties.size,
-                    overtimeMinutes = monthDuties.sumOf { it.overtimeMinutes }
+                    overtimeMinutes = monthDuties.sumOf { it.overtimeMinutes },
+                    workedMinutes = monthDuties.sumOf { it.workedMinutes()},
+                    kilometers = monthDistance.kilometers,
+                    legsWithoutDistance = monthDistance.legsWithoutDistance
                 )
             }
 
@@ -215,9 +323,17 @@ class DutyRepositoryImpl(
                 totalOvertimeMinutes = totalOvertimeMinutes,
                 currentMonthDuties = currentMonthDuties,
                 currentMonthOvertimeMinutes = currentMonthOvertime,
+                totalWorkedMinutes = totalWorkedMinutes,
+                currentMonthWorkedMinutes = currentMonthWorkedMinutes,
                 seriesRanking = seriesRanking,
                 topRoutes = topRoutes,
-                monthlyHistory = monthlyHistory
+                monthlyHistory = monthlyHistory,
+                weekdayDistribution = weekdayDistribution,
+                averageDutyMinutes = averageDutyMinutes,
+                totalKilometers = periodDistance.kilometers,
+                legsWithoutDistance = periodDistance.legsWithoutDistance,
+                currentMonthKilometers = currentMonthDistance.kilometers,
+                allTimeKilometers = allDistance.kilometers
             )
         }.flowOn(Dispatchers.Default)
     }

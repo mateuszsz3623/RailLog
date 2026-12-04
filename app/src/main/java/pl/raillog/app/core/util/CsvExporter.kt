@@ -26,7 +26,7 @@ object CsvExporter {
             val end = escapeCsv(duty.endTime ?: "")
             val duration = escapeCsv(duty.displayDuration ?: "")
             val vehicle = escapeCsv(duty.displayVehicle)
-            val route = escapeCsv(duty.displayRoute)
+            val route = escapeCsv(duty.displayRouteWithPassengers)
             val trains = escapeCsv(duty.displayTrains)
             val legsDetail = escapeCsv(
                 duty.legs.joinToString(" | ") { leg ->

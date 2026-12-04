@@ -20,11 +20,11 @@ class ThemePreferences(context: Context) {
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
     private fun loadThemeMode(): AppThemeMode {
-        val name = prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.name) ?: AppThemeMode.DARK.name
+        val name = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
         return try {
             AppThemeMode.valueOf(name)
-        } catch (e: Exception) {
-            AppThemeMode.DARK
+        } catch (e: IllegalArgumentException) {
+            AppThemeMode.SYSTEM
         }
     }
 

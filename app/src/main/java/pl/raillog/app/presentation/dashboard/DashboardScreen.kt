@@ -1,7 +1,7 @@
 package pl.raillog.app.presentation.dashboard
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,24 +34,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import pl.raillog.app.R
-import pl.raillog.app.core.designsystem.PantographAmber
-import pl.raillog.app.core.designsystem.PantographAmberDark
+import pl.raillog.app.core.designsystem.RailLogTheme
 import pl.raillog.app.core.designsystem.SignalGreen
 import pl.raillog.app.core.designsystem.component.BentoCard
+import pl.raillog.app.core.designsystem.component.HeroCard
 import pl.raillog.app.core.designsystem.component.CockpitNumber
 import pl.raillog.app.core.designsystem.component.FormSectionHeader
 import pl.raillog.app.core.designsystem.component.QuickChip
 import pl.raillog.app.core.designsystem.component.RailLogHeroButton
 import pl.raillog.app.core.designsystem.component.StatusBadge
 import pl.raillog.app.core.designsystem.component.TechnicalCard
+import pl.raillog.app.core.designsystem.component.AnimatedCounter
+import pl.raillog.app.core.designsystem.component.EmptyState
+import pl.raillog.app.core.designsystem.component.EmptyStateAction
+import pl.raillog.app.core.designsystem.component.SkeletonCard
+import pl.raillog.app.core.designsystem.component.pressScale
+import pl.raillog.app.core.designsystem.component.charts.RingGauge
+import pl.raillog.app.core.designsystem.component.charts.Sparkline
+import pl.raillog.app.core.designsystem.component.illustrations.RailsIllustration
 import pl.raillog.app.domain.model.Duty
+import pl.raillog.app.R
 import pl.raillog.app.domain.model.PlannedDuty
+import pl.raillog.app.domain.distance.KmFormat
+import pl.raillog.app.domain.distance.KilometerAmounts
+import pl.raillog.app.presentation.yearreview.yearReviewBannerYear
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -58,14 +73,28 @@ fun DashboardScreen(
     viewModel: DashboardViewModel,
     onNavigateToNewDuty: (String?) -> Unit,
     onNavigateToDutyDetail: (Long) -> Unit,
-    onSaveFromPlan: (Long) -> Unit
+    onSaveFromPlan: (Long) -> Unit,
+    onNavigateToSettings: () -> Unit = {},
+    distanceEnabled: Boolean = false,
+    amountsEnabled: Boolean = false,
+    rateGrosz: Long = 45,
+    normMinutes: Int? = null,
+    hiddenYearReview: Int? = null,
+    onNavigateToYearReview: ((Int) -> Unit)? = null,
+    onDismissYearReviewBanner: (Int) -> Unit = {},
+    today: LocalDate = LocalDate.now()
 ) {
     val nextPlanned by viewModel.nextPlanned.collectAsState()
     val latestDuty by viewModel.latestDuty.collectAsState()
-    val statistics by viewModel.statistics.collectAsState()
+    val dashboardState by viewModel.dashboardState.collectAsState()
     val recentVehicles by viewModel.recentVehicles.collectAsState()
+    val statistics = dashboardState.statistics
+    val duties = dashboardState.duties
+    val isLoading = dashboardState.isLoading
 
-    val today = LocalDate.now()
+    val yearReviewYear = yearReviewBannerYear(today)?.takeIf { year ->
+        year != hiddenYearReview && duties.any { it.date.year == year }
+    }
     val polishDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl"))
     val formattedToday = today.format(polishDateFormatter).replaceFirstChar { it.uppercase() }
 
@@ -80,33 +109,40 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(4.dp))
             TodayBentoCard(
                 formattedToday = formattedToday,
-                hasDutyToday = latestDuty?.date == today
+                hasDutyToday = duties.any { it.date == today },
+                workedMinutes = statistics.currentMonthWorkedMinutes,
+                normMinutes = normMinutes ?: viewModel.currentMonthNormHours * 60,
+                nextPlanned = nextPlanned,
+                onSaveFromPlan = { nextPlanned?.let { onSaveFromPlan(it.id) } }
             )
         }
 
-        // Najbliższa służba z planu (tylko gdy zaimportowano plan)
-        nextPlanned?.let { planned ->
+        if (yearReviewYear != null && onNavigateToYearReview != null) {
             item {
-                PlannedDutyCard(planned = planned, onSaveFromPlan = { onSaveFromPlan(planned.id) })
+                YearReviewBanner(
+                    year = yearReviewYear,
+                    onOpen = { onNavigateToYearReview(yearReviewYear) },
+                    onDismiss = { onDismissYearReviewBanner(yearReviewYear) }
+                )
             }
         }
 
+
         // Bento KPI — asymetryczny wiersz liczb kokpitowych
-        item {
-            DashboardKpiRow(
-                currentMonthDuties = statistics.currentMonthDuties,
-                totalDuties = statistics.totalDuties,
-                currentMonthOvertimeMinutes = statistics.currentMonthOvertimeMinutes,
-                monthFraction = today.dayOfMonth.toFloat() / today.lengthOfMonth()
-            )
+        if (isLoading || duties.isNotEmpty()) item {
+            if (isLoading) SkeletonCard(Modifier.fillMaxWidth(), lines = 3)
+            else DashboardKpiRow(statistics.currentMonthDuties, statistics.currentMonthOvertimeMinutes,
+                viewModel.sixMonthWorkedMinutes(statistics), dashboardState.currentMonthKilometers, distanceEnabled,
+                amountsEnabled, rateGrosz, dashboardState.duties.filter { java.time.YearMonth.from(it.date) == java.time.YearMonth.now() })
         }
 
         // Primary Hero CTA
-        item {
+        if (isLoading || duties.isNotEmpty()) item {
             RailLogHeroButton(
                 text = "NOWA SŁUŻBA",
                 onClick = { onNavigateToNewDuty(null) },
-                icon = Icons.Default.Add
+                icon = Icons.Default.Add,
+                modifier = Modifier.pressScale()
             )
         }
 
@@ -128,16 +164,19 @@ fun DashboardScreen(
             }
         }
 
-        // Latest Duty Card or Empty State
+        // Latest Duty Card or high priority empty actions
         item {
+            if (!isLoading && duties.isEmpty()) {
+                DashboardEmptyState(onStartClick = { onNavigateToNewDuty(null) }, onSettingsClick = onNavigateToSettings)
+            } else {
             FormSectionHeader(title = "OSTATNIA ZAREJESTROWANA SŁUŻBA")
-            if (latestDuty != null) {
+            if (isLoading) SkeletonCard(Modifier.fillMaxWidth(), lines = 3)
+            else if (latestDuty != null) {
                 LatestDutyCard(
                     duty = latestDuty!!,
                     onClick = { onNavigateToDutyDetail(latestDuty!!.id) }
                 )
-            } else {
-                DashboardEmptyState(onStartClick = { onNavigateToNewDuty(null) })
+            }
             }
         }
 
@@ -148,11 +187,43 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun YearReviewBanner(year: Int, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        onClick = onOpen
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Twój rok $year na torach", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Otwórz roczne podsumowanie", style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null)
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Ukryj podsumowanie roku $year")
+            }
+        }
+    }
+}
+
+@Composable
 private fun TodayBentoCard(
     formattedToday: String,
-    hasDutyToday: Boolean
+    hasDutyToday: Boolean,
+    workedMinutes: Int,
+    normMinutes: Int,
+    nextPlanned: PlannedDuty?,
+    onSaveFromPlan: () -> Unit
 ) {
-    BentoCard(modifier = Modifier.fillMaxWidth()) {
+    HeroCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -160,13 +231,18 @@ private fun TodayBentoCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_taktrail_logo),
-                contentDescription = "Logo RailLog",
-                modifier = Modifier.size(48.dp)
-            )
+            Box(modifier = Modifier.size(48.dp).clipToBounds()) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = "Zielony semafor RailLog",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(scaleX = 1.4f, scaleY = 1.4f)
+                )
+            }
 
             Column(modifier = Modifier.weight(1f)) {
+                Text("DZIŚ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(
                     text = "RAILLOG",
                     style = MaterialTheme.typography.titleLarge,
@@ -185,7 +261,7 @@ private fun TodayBentoCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 if (hasDutyToday) {
-                    StatusBadge(text = "SŁUŻBA DZISIAJ", color = SignalGreen)
+                    StatusBadge(text = "SŁUŻBA DZISIAJ", color = RailLogTheme.extendedColors.success)
                 } else {
                     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
                     StatusBadge(
@@ -194,51 +270,72 @@ private fun TodayBentoCard(
                         backgroundColor = neutral.copy(alpha = 0.12f)
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("GODZINY W MIESIĄCU", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedCounter(value = workedMinutes / 60, suffix = " h ${workedMinutes % 60} min", textStyle = MaterialTheme.typography.headlineMedium)
+                    Spacer(Modifier.width(10.dp))
+                    if (normMinutes > 0) RingGauge(workedMinutes / normMinutes.toFloat(),
+                        "${(workedMinutes / normMinutes.toFloat() * 100).toInt().coerceAtMost(999)}%", "norma", Modifier.size(72.dp))
+                }
+                Text("${formatWorkMinutes(workedMinutes)} / norma ${formatWorkMinutes(normMinutes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (nextPlanned != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("NAJBLIŻSZA SŁUŻBA: ${nextPlanned.displayName} · ${nextPlanned.timeRange()}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RailLogHeroButton("ZAPISZ Z PLANU", onSaveFromPlan, Modifier.fillMaxWidth().pressScale())
+                }
             }
         }
     }
 }
 
+private fun formatWorkMinutes(minutes: Int): String {
+    val hours = minutes / 60
+    val remainder = minutes % 60
+    return if (remainder == 0) "$hours h" else "$hours h ${remainder.toString().padStart(2, '0')} min"
+}
+
 @Composable
 private fun DashboardKpiRow(
     currentMonthDuties: Int,
-    totalDuties: Int,
     currentMonthOvertimeMinutes: Int,
-    monthFraction: Float
+    monthlyMinutes: List<Float>,
+    currentMonthKilometers: Double,
+    distanceEnabled: Boolean,
+    amountsEnabled: Boolean,
+    rateGrosz: Long,
+    currentMonthDutiesList: List<pl.raillog.app.domain.model.Duty>
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val amberAccent = if (isDark) PantographAmber else PantographAmberDark
+    val amberAccent = RailLogTheme.extendedColors.chartOvertime
     val (overtimeValue, overtimeUnit) = cockpitHoursMinutes(currentMonthOvertimeMinutes)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Kafel A — służby w miesiącu + pasek tempa miesiąca
-        BentoCard(modifier = Modifier.weight(1.3f)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                CockpitNumber(
-                    value = "$currentMonthDuties",
-                    unit = if (currentMonthDuties == 1) "służba" else "służb",
-                    label = "W TYM MIESIĄCU • ogółem $totalDuties",
-                    accentColor = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                MonthPaceBar(monthFraction = monthFraction)
+        BentoCard(modifier = Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("$currentMonthDuties", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+                Text("SŁUŻBY W MIESIĄCU", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        // Kafel B — nadgodziny miesiąca
+        if (distanceEnabled) BentoCard(modifier = Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                AnimatedCounter(value = KmFormat.format(currentMonthKilometers), textStyle = MaterialTheme.typography.titleLarge)
+                Text("KILOMETRY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val fare = KilometerAmounts.forDuties(currentMonthDutiesList, rateGrosz)
+                if (amountsEnabled && fare.countedLegs > 0) Text(KilometerAmounts.format(fare.grosze), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
         BentoCard(modifier = Modifier.weight(1f)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 CockpitNumberMedium(
                     value = overtimeValue,
                     unit = overtimeUnit,
-                    label = "NADGODZINY M-CA",
+                    label = "NADGODZINY MIESIĄCA",
                     accentColor = if (currentMonthOvertimeMinutes > 0) {
                         amberAccent
                     } else {
@@ -246,6 +343,13 @@ private fun DashboardKpiRow(
                     }
                 )
             }
+        }
+    }
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("OSTATNIE 6 MIESIĘCY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Sparkline(monthlyMinutes)
         }
     }
 }
@@ -323,8 +427,7 @@ private fun LatestDutyCard(
     duty: Duty,
     onClick: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val amberAccent = if (isDark) PantographAmber else PantographAmberDark
+    val amberAccent = RailLogTheme.extendedColors.chartOvertime
     val polishDateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl"))
     val formattedDate = duty.date.format(polishDateFormatter)
 
@@ -334,7 +437,7 @@ private fun LatestDutyCard(
     val (durationValue, durationUnit) = cockpitHoursMinutes(durationMinutes)
 
     TechnicalCard(
-        accentColor = if (hasOvertime) PantographAmber else null,
+        accentColor = if (hasOvertime) RailLogTheme.extendedColors.chartOvertime else null,
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -356,7 +459,7 @@ private fun LatestDutyCard(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = duty.displayRoute,
+                        text = duty.displayRouteWithPassengers,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -445,38 +548,17 @@ private fun LatestDutyCard(
 }
 
 @Composable
-private fun DashboardEmptyState(onStartClick: () -> Unit) {
+private fun DashboardEmptyState(onStartClick: () -> Unit, onSettingsClick: () -> Unit) {
     TechnicalCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_taktrail_logo),
-                contentDescription = null,
-                modifier = Modifier.size(80.dp)
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "Brak zarejestrowanych służb",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Twój dziennik jest gotowy do drogi. Zapisz swoją pierwszą służbę.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            RailLogHeroButton(
-                text = "ROZPOCZNIJ DZIENNIK",
-                onClick = onStartClick,
-                modifier = Modifier.fillMaxWidth(0.85f)
-            )
-        }
+        EmptyState(
+            illustration = {
+            RailsIllustration(Modifier.size(width = 100.dp, height = 72.dp))
+            },
+            title = "Brak zarejestrowanych służb",
+            message = "Twój dziennik jest gotowy do drogi.",
+            primaryAction = EmptyStateAction("Zapisz pierwszą służbę", onStartClick),
+            secondaryAction = EmptyStateAction("Wczytaj plan .ics", onSettingsClick)
+        )
     }
 }
 

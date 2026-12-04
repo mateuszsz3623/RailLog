@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">RailLog</string>
+    <string name="shortcut_target_package">pl.raillog.app</string>
+    <string name="shortcut_new_duty_short">Nowa służba</string>
+    <string name="shortcut_new_duty_long">Dodaj nową służbę</string>
+    <string name="shortcut_calendar_short">Kalendarz</string>
+    <string name="shortcut_calendar_long">Otwórz kalendarz</string>
+    <string name="shortcut_statistics_short">Statystyki</string>
+    <string name="shortcut_statistics_long">Otwórz statystyki</string>
     <string name="privacy_note">Bez kont, reklam i trackerów. Aplikacja działa w 100% offline — dane są tylko na Twoim telefonie; kopia zapasowa Androida może je przechować na Twoim koncie Google.</string>
 </resources>
