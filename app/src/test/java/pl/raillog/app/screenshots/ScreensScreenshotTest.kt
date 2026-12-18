@@ -287,6 +287,8 @@ class ScreensScreenshotTest {
 
     @After
     fun tearDown() {
+        // Najpierw zamknij ekran, żeby Compose przestał czytać z bazy, dopiero potem zamknij bazę.
+        composeRule.activityRule.scenario.close()
         database.close()
     }
 
@@ -873,6 +875,10 @@ class ScreensScreenshotTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText(latestDutyRoute, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.waitUntil(10_000) {
+            runBlocking { dutyRepository.getDutyByIdDirect(screenshotDutyId) } != null
+        }
+        composeRule.waitForIdle()
     }
 
     @Test
